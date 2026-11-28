@@ -9,3 +9,4 @@ ignore:
   - .gitignore
   - .pkgmeta
   - CURSEFORGE.md
+  - gallery
