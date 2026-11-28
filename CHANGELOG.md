@@ -1,6 +1,6 @@
 # BetterGearing
 
-## Unreleased
+## v0.6.0
 
 - **Enchants view** in the BetterGearing window (enchanting icon at its top right): enchants that would beat the one already on each piece of gear they wear, by slot, with what is on it now and how much better each one is. Weapon damage enchants are counted as DPS for that weapon's speed.
 - **Consumables view** (food icon): food and elixirs whose buffs suit their spec, best first, usable now or within 5 levels, with the buff each gives.
