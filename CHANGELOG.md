@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-- **"You can craft for" panel** beside the inspect window: your recipes that would be upgrades for the player you inspect, best first, with the gain or the level they need. Hover for the item, shift-click to link it in chat. Open and close it with the BetterGearing tab under the inspect window's side tabs.
-- Pick an inspected player's spec from the panel; your pick is remembered per player, also for `/bgear view target <spec>`.
+- **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player). Switch with the "Upgrades for" line at the top to any of your characters or the last player you inspected. Two views, picked with the icons at its top right:
+  - **Crafted gear**: your recipes that would be upgrades, best first, with the gain or the level they need. Hover for the item, shift-click to link it in chat ("I can make you this!").
+  - **Dungeon drops** (needs the DungeonJournal addon): boss drops, trash drops and dungeon quest rewards that would be upgrades, grouped by dungeon from lowest to highest; dungeons still too high to run start folded.
+- Pick an inspected player's spec from the "Upgrades for" menu; your pick is remembered per player, also for `/bgear view target <spec>`.
 - Your gear recipes are remembered each time you open a profession window.
+- `/bgear find` opens the window too.
+- Players you inspected are forgotten when you log in, so the pickers only list this session's. Specs you picked for them are kept.
+- Changed: the inspect window's icon now opens the BetterGearing window instead of switching tooltips and recipe arrows to that player. For that, use `/bgear view target`, or pick them in the profession window's "Arrows for:" list (players you opened the window for are listed there).
 
 ## v0.4.0
 

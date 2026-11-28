@@ -13,8 +13,12 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
 - **Tunable weights**: every stat weight can be changed in game and is saved account-wide.
 - **Previews for other characters**: while crafting or shopping for an alt, `/bgear view <name>` adds that character's verdict to tooltips, compared with the gear they wore when last logged in. Each character is remembered once it has logged in with BetterGearing enabled. While a preview is on, the recipe list's arrows are for that character too.
 - **Character picker in the profession window**: the "Arrows for:" line above the recipe search box is clickable. Pick yourself, any of your saved characters, or the last player you inspected, and the recipe arrows switch to them (for example, see what your leatherworker can make for your druid).
-- **Crafting for other players**: inspect someone and click the BetterGearing icon in the inspect window's title bar, next to the close button (or `/bgear view target`). Tooltips and your recipe list then show which of your recipes would be upgrades for them, and the "Arrows for:" picker above the recipe search box shows whose upgrades the arrows are for. Their spec is read from their talents; if it can't be, or they play another spec, set it with `/bgear view target <spec>` (for example `holy`). Click the icon again, or `/bgear view off`, to go back to your own upgrades.
-- **"You can craft for" panel**: beside the inspect window, a list of your recipes that would be upgrades for that player, best first, with the gain or the level they need. Open and close it with the BetterGearing tab under the inspect window's side tabs. Hover a row for the item, shift-click to link it in chat, click their spec to change it (remembered per player). Your recipes are learned each time you open a profession window, so open each of your professions once.
+- **Crafting for other players**: `/bgear view target` inspects your target and makes them the preview: tooltips and your recipe list then show which of your recipes would be upgrades for them, and the "Arrows for:" picker above the recipe search box shows whose upgrades the arrows are for. Their spec is read from their talents; if it can't be, or they play another spec, set it with `/bgear view target <spec>` (for example `holy`). `/bgear view off` goes back to your own upgrades.
+- **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player), or type `/bgear find`. It opens beside that window and lists upgrades, wearable now or within 5 levels, in two views picked with the icons at its top right:
+  - **Crafted gear**: your recipes that would be upgrades, best first, with the gain or the level they need. Your recipes are learned each time you open a profession window, so open each of your professions once.
+  - **Dungeon drops**: boss drops, trash drops and dungeon quest rewards, grouped by dungeon from lowest to highest. Dungeons still too high for them start folded; click a dungeon to fold or unfold it. The data comes from the DungeonJournal (ForeverDungeonJournal) addon, which must be installed; BetterGearing reads it in game and ships none of it.
+
+  Click "Upgrades for" at the top to switch to any of your characters or the last player you inspected, or to pick an inspected player's spec (remembered per player). Hover a row for the item, shift-click to link it in chat.
 - **Upgrade percentages** are measured against everything you wear, not just the item being replaced, so a small gain over a starter item is not shown as +200%.
 
 ## How scoring works
@@ -52,7 +56,7 @@ Profiles live in `Profiles.lua`.
 
 ## Install
 
-Install from [CurseForge](https://www.curseforge.com/projects/1830475), or copy this folder into `World of Warcraft\_forever_\Interface\AddOns\` as `BetterGearing`. Disable Pawn. Bagnon is optional but needed for bag arrows.
+Install from [CurseForge](https://www.curseforge.com/projects/1830475), or copy this folder into `World of Warcraft\_forever_\Interface\AddOns\` as `BetterGearing`. Disable Pawn. Bagnon is optional but needed for bag arrows; DungeonJournal is optional but needed for the dungeon drops window.
 
 ## Releasing
 
@@ -80,6 +84,7 @@ The CurseForge project description is not uploaded by the packager. Its text liv
 | `/bgear view target [spec]` | Inspect your target and judge items for them, against the gear they wear now. Give a spec if their talents can't be read |
 | `/bgear view <class> [spec]` | Also show item scores for any spec, such as `mage arcane` |
 | `/bgear view off` | Stop previewing |
+| `/bgear find` | Open or close the BetterGearing window (crafted gear and dungeon drops) |
 | `/bgear set <stat> <value>` | Change one weight on the active profile |
 | `/bgear reset` | Reset the active profile to default weights |
 | `/bgear debug [item link]` | List the stats read from an item |

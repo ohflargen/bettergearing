@@ -1,0 +1,181 @@
+-- BetterGearing: where gear comes from, for the gear finder.
+-- Dungeon boss loot, trash drops, shared rare drops and dungeon quest rewards are read at runtime
+-- from the DungeonJournal addon (ForeverDungeonJournal) when it is installed; nothing is copied.
+local _, BG = ...
+
+local LOOKAHEAD_LEVELS = 5      -- same as the recipe list and the inspect panel
+local BATCH = 50                -- items checked per frame
+local MAX_ROUNDS = 8            -- passes over items whose data had not arrived yet
+
+local function Journal()
+    local ns = _G.ForeverDungeonJournal_NS
+    if type(ns) == "table" and type(ns.DB) == "table" then
+        return ns
+    end
+end
+
+function BG:HasDungeonData()
+    return Journal() ~= nil
+end
+
+local function LevelRange(text)
+    local low, high = tostring(text or ""):match("(%d+)%s*%-%s*(%d+)")
+    return tonumber(low), tonumber(high)
+end
+
+--[[ Built once:
+    items[itemID]    = { { dungeon, from, kind }, ... }   kind: "boss" | "trash" | "shared" | "quest"
+    dungeons[name]   = { name, minLevel, maxLevel, icon }
+    ids              = every item ID, in no particular order
+    Quest rewards of the other faction are left out. Their data format belongs to DungeonJournal,
+    so anything unexpected is skipped rather than trusted. ]]
+local data
+
+local function Build()
+    local ns = Journal()
+    if not ns then
+        return nil
+    end
+    local faction = UnitFactionGroup("player")
+    local items, dungeons, ids = {}, {}, {}
+    local function Add(id, dungeon, from, kind)
+        id = tonumber(id)
+        if not id or id <= 0 then
+            return
+        end
+        local list = items[id]
+        if not list then
+            list = {}
+            items[id] = list
+            ids[#ids + 1] = id
+        end
+        for _, source in ipairs(list) do
+            if source.dungeon == dungeon and source.from == from then
+                return
+            end
+        end
+        list[#list + 1] = { dungeon = dungeon, from = from, kind = kind }
+    end
+    local function Each(list)
+        return ipairs(type(list) == "table" and list or {})
+    end
+
+    for name, dungeon in pairs(ns.DB) do
+        if type(name) == "string" and type(dungeon) == "table" then
+            local low, high = LevelRange(dungeon.level)
+            dungeons[name] = { name = name, minLevel = low, maxLevel = high, icon = dungeon.icon }
+            for _, boss in Each(dungeon.bosses) do
+                if type(boss) == "table" and not boss.recipeTab then
+                    for _, item in Each(boss.loot) do
+                        if type(item) == "table" then
+                            Add(item[1], name, tostring(boss.name or "?"), boss.trash and "trash" or "boss")
+                        end
+                    end
+                end
+            end
+            for _, quest in Each(dungeon.quests) do
+                if type(quest) == "table" and (quest.faction == nil or quest.faction == "Both" or quest.faction == faction) then
+                    for _, key in ipairs({ "rewardItems", "additionalRewardItems" }) do
+                        for _, item in Each(quest[key]) do
+                            if type(item) == "table" then
+                                Add(item[1], name, tostring(quest.name or "a quest"), "quest")
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- Items with a small chance to drop from many bosses (kept apart by DungeonJournal).
+    if type(ns.SHARED_BY_BOSS) == "table" then
+        for name, byBoss in pairs(ns.SHARED_BY_BOSS) do
+            if dungeons[name] and type(byBoss) == "table" then
+                for bossName, list in pairs(byBoss) do
+                    for _, item in Each(list) do
+                        if type(item) == "table" then
+                            Add(item[1], name, tostring(bossName), "shared")
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return { items = items, dungeons = dungeons, ids = ids }
+end
+
+local function Data()
+    if not data then
+        local ok, built = pcall(Build)
+        data = ok and built or nil
+    end
+    return data
+end
+
+function BG:DungeonInfo(name)
+    local all = Data()
+    return all and all.dungeons[name]
+end
+
+--[[ BG:ScanDungeons(who, profiles, onUpdate)
+    Checks every dungeon item for that character, a batch per frame, and asks the server for items
+    it has not seen yet. onUpdate(results, done, checked, total) is called as it goes and when done;
+    results are BestUpgrade entries plus { id, link, sources }. Starting a new scan stops the last.
+    Returns false when DungeonJournal is not installed. ]]
+local job
+
+function BG:StopDungeonScan()
+    job = nil
+end
+
+function BG:ScanDungeons(who, profiles, onUpdate)
+    local all = Data()
+    if not all then
+        return false
+    end
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
+    local this = { queue = all.ids, index = 1, waiting = {}, rounds = 0, results = {}, checked = 0 }
+    job = this
+    local total = #all.ids
+
+    local function Step()
+        if job ~= this then
+            return
+        end
+        local last = math.min(this.index + BATCH - 1, #this.queue)
+        for i = this.index, last do
+            local id = this.queue[i]
+            local best = self:BestUpgrade("item:" .. id, who, profiles, LOOKAHEAD_LEVELS)
+            if best == "pending" then
+                this.waiting[#this.waiting + 1] = id
+                if RequestLoad then
+                    pcall(RequestLoad, id)
+                end
+            else
+                this.checked = this.checked + 1
+                if best then
+                    local _, link = GetInfo(id)
+                    best.id, best.link, best.sources = id, link or ("item:" .. id), all.items[id]
+                    this.results[#this.results + 1] = best
+                end
+            end
+        end
+        this.index = last + 1
+        if this.index <= #this.queue then
+            pcall(onUpdate, this.results, false, this.checked, total)
+            C_Timer.After(0, Step)
+            return
+        end
+        if #this.waiting > 0 and this.rounds < MAX_ROUNDS then
+            this.rounds = this.rounds + 1
+            this.queue, this.waiting, this.index = this.waiting, {}, 1
+            pcall(onUpdate, this.results, false, this.checked, total)
+            C_Timer.After(1, Step)
+            return
+        end
+        job = nil
+        pcall(onUpdate, this.results, true, this.checked, total)
+    end
+    Step()
+    return true
+end

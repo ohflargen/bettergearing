@@ -122,6 +122,24 @@ function BG:TotalScore(profile, who)
     return total
 end
 
+-- Gain text for an upgrade entry (see BG:BestUpgrade): "+2.1 (+4%)" in green, in orange with the
+-- profile's name when it is an upgrade only for another profile, or "at 23" when they are too low.
+local MIN_TOTAL_FOR_PERCENT = 5
+function BG:FormatGain(entry, who)
+    if entry.level then
+        return "|cffffd100at " .. entry.level .. "|r"
+    end
+    local text = string.format("+%.1f", entry.delta)
+    local total = self:TotalScore(entry.profile, who)
+    if total and total >= MIN_TOTAL_FOR_PERCENT then
+        text = text .. string.format(" (+%.0f%%)", entry.delta / total * 100)
+    end
+    if entry.other then
+        return "|cffff8c1a" .. text .. "|r\n|cffff8c1a" .. (entry.profile.short or entry.profile.label) .. "|r"
+    end
+    return "|cff40ff40" .. text .. "|r"
+end
+
 -- Item ID plus random suffix ("of the Bear"), ignoring enchants, gems and the per-copy unique ID,
 -- so a crafting recipe result or a bag copy matches the same item being worn.
 local function ItemKey(link)

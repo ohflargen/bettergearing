@@ -381,3 +381,119 @@ function BG:PreviewCommand(rest)
     end
     self:Print("no saved character or class called '" .. rest .. "'. Saved characters: " .. ListCharacters())
 end
+
+--[[ Whose upgrades the gear finder shows, independent of the preview. A target description is
+    { me = true }, { char = "Name-Realm" } or { inspect = snapshot } (as ReadInspect saves it).
+    BG:ResolveTarget(desc) -> who, profiles (the first one is the main one), label; or nil. ]]
+function BG:ResolveTarget(desc)
+    if not desc or desc.me then
+        local active = self:GetActiveProfile()
+        if not active then
+            return nil
+        end
+        local profiles = { active }
+        for _, profile in ipairs(self:GetProfiles()) do
+            if profile ~= active then
+                table.insert(profiles, profile)
+            end
+        end
+        local _, classFile = UnitClass("player")
+        return self:PlayerWho(), profiles, string.format("%s (%d %s)", ClassColored(classFile, UnitName("player")),
+            UnitLevel("player") or 1, SpecLabel(classFile, (self:GetSpec())))
+    end
+    local snap = desc.inspect or (desc.char and BetterGearingDB.chars[desc.char])
+    if not snap then
+        return nil
+    end
+    local remembered = desc.inspect and self:RememberedSpec(snap.guid)
+    local spec = remembered or snap.spec
+    local profiles = self:ProfilesFor(snap.class, spec)
+    if #profiles == 0 then
+        return nil
+    end
+    local gear = snap.gear or {}
+    local who = {
+        class = snap.class, level = snap.level or 1, dualWield = snap.dualWield,
+        Link = function(slot) return gear[slot] end,
+    }
+    local note = ""
+    if desc.inspect then
+        local how = remembered and "chosen" or snap.specHow
+        note = ", " .. (how == "chosen" and "your pick" or how == "default" and "spec is a guess" or "inspected")
+    end
+    return who, profiles, string.format("%s (%d %s%s)", ClassColored(snap.class, snap.name or "?"), snap.level or 1,
+        SpecLabel(snap.class, spec), note)
+end
+
+-- Players you inspected are only kept for the session: at login (not on /reload) the last one is
+-- forgotten, and a preview of one ends. Specs you picked for players (specFor) are kept.
+local sessionStart = CreateFrame("Frame")
+sessionStart:RegisterEvent("PLAYER_ENTERING_WORLD")
+sessionStart:SetScript("OnEvent", function(self, _, isInitialLogin)
+    self:UnregisterAllEvents()
+    if not (isInitialLogin and BetterGearingCharDB) then
+        return
+    end
+    BetterGearingCharDB.lastInspect = nil
+    if BetterGearingCharDB.preview and BetterGearingCharDB.preview.inspect then
+        BetterGearingCharDB.preview = nil
+        BG:Changed()
+    end
+end)
+
+-- Keep an inspected player pickable later (the profession window's "Arrows for:" and the
+-- BetterGearing window's menu) without making them the preview.
+function BG:RememberInspect(snap)
+    if BetterGearingCharDB and snap and snap.guid then
+        BetterGearingCharDB.lastInspect = snap
+    end
+end
+
+-- Same description? (for marking the selected entry in the finder's menu)
+function BG:SameTarget(a, b)
+    if not (a and b) then
+        return false
+    end
+    if a.me or b.me then
+        return a.me == b.me
+    end
+    if a.char or b.char then
+        return a.char == b.char
+    end
+    return a.inspect.guid == b.inspect.guid
+end
+
+-- Choices for the finder's "Upgrades for" menu: you, your other characters, the last player you
+-- inspected, and extra (the target being shown) when it is none of those. { desc, label } each.
+function BG:TargetChoices(extra)
+    local choices = {}
+    local function Add(desc)
+        for _, choice in ipairs(choices) do
+            if self:SameTarget(choice.desc, desc) then
+                return
+            end
+        end
+        local who, _, label = self:ResolveTarget(desc)
+        if who then
+            table.insert(choices, { desc = desc, label = label })
+        end
+    end
+    Add({ me = true })
+    local keys = {}
+    for key in pairs(BetterGearingDB.chars) do
+        if key ~= CharKey() then
+            table.insert(keys, key)
+        end
+    end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        Add({ char = key })
+    end
+    if BetterGearingCharDB.lastInspect then
+        Add({ inspect = BetterGearingCharDB.lastInspect })
+    end
+    if extra then
+        Add(extra)
+    end
+    return choices
+end

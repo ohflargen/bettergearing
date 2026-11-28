@@ -102,11 +102,41 @@ function BG:HasCraftableGear()
     return false
 end
 
+--[[ BG:BestUpgrade(link, who, profiles, lookahead)
+    Is this item an upgrade for that character? Returns "pending" while item data is still loading,
+    nil when it is not an upgrade, else { delta, level, profile, other }:
+      level : the required level when they are below it (at most lookahead levels away)
+      other : true when it is an upgrade only for a profile after the first (tank vs solo, bear vs cat)
+]]
+function BG:BestUpgrade(link, who, profiles, lookahead)
+    for index, profile in ipairs(profiles) do
+        local result = self:Compare(link, profile, who)
+        if result.pending then
+            return "pending"
+        end
+        local reachable = not result.level
+            or (lookahead and result.level - (who.level or 1) <= lookahead)
+        if not result.reason and result.better and not result.training and reachable then
+            return { delta = result.delta, level = result.level, profile = profile, other = index > 1 }
+        end
+    end
+    return nil
+end
+
+-- Sort order for upgrade lists: wearable now first (largest gain first), then upcoming by level.
+function BG:UpgradeBefore(a, b)
+    if (a.level ~= nil) ~= (b.level ~= nil) then
+        return a.level == nil
+    end
+    if a.level and a.level ~= b.level then
+        return a.level < b.level
+    end
+    return a.delta > b.delta
+end
+
 --[[ BG:CraftableFor(who, profiles, lookahead)
     Your saved recipes that are upgrades for that character. Returns list, pending:
-      { link, profession, delta, level (required level when they are below it), profile, other }
-    sorted with wearable-now upgrades first (largest gain first), then upcoming ones by level.
-    other = true when it is an upgrade only for a profile after the first (tank vs solo, bear vs cat).
+      { link, profession, delta, level, profile, other } (see BestUpgrade), sorted by UpgradeBefore.
     pending = true when some items are not loaded yet (call again shortly).
 ]]
 function BG:CraftableFor(who, profiles, lookahead)
@@ -115,34 +145,17 @@ function BG:CraftableFor(who, profiles, lookahead)
         for _, link in pairs(gear) do
             if not seen[link] then
                 seen[link] = true
-                for index, profile in ipairs(profiles) do
-                    local result = self:Compare(link, profile, who)
-                    if result.pending then
-                        pending = true
-                        break
-                    end
-                    local reachable = not result.level
-                        or (lookahead and result.level - (who.level or 1) <= lookahead)
-                    if not result.reason and result.better and not result.training and reachable then
-                        table.insert(list, {
-                            link = link, profession = profession, delta = result.delta, level = result.level,
-                            profile = profile, other = index > 1,
-                        })
-                        break
-                    end
+                local best = self:BestUpgrade(link, who, profiles, lookahead)
+                if best == "pending" then
+                    pending = true
+                elseif best then
+                    best.link, best.profession = link, profession
+                    table.insert(list, best)
                 end
             end
         end
     end
-    table.sort(list, function(a, b)
-        if (a.level ~= nil) ~= (b.level ~= nil) then
-            return a.level == nil
-        end
-        if a.level and a.level ~= b.level then
-            return a.level < b.level
-        end
-        return a.delta > b.delta
-    end)
+    table.sort(list, function(a, b) return self:UpgradeBefore(a, b) end)
     return list, pending
 end
 

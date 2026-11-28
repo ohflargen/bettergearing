@@ -109,6 +109,8 @@ SlashCmdList["BETTERGEARING"] = function(input)
         local profile = BG:GetActiveProfile()
         BG:Print("profile mode " .. BetterGearingCharDB.profileMode .. "; active: " .. (profile and profile.label or "none"))
         BG:Changed()
+    elseif cmd == "find" or cmd == "dungeons" then
+        BG:ToggleFinder()
     elseif cmd == "view" then
         BG:PreviewCommand(rest)
     elseif cmd == "set" then
@@ -149,6 +151,6 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:Print("  |cffff8800not understood:|r " .. line)
         end
     else
-        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, set <stat> <value>, reset, debug [link]")
+        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), set <stat> <value>, reset, debug [link]")
     end
 end

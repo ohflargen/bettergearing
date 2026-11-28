@@ -5,7 +5,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\BetterGearing\Icon
 ## Category: Equipment
-## OptionalDeps: Bagnon, BagBrother
+## OptionalDeps: Bagnon, BagBrother, ForeverDungeonJournal
 ## X-Curse-Project-ID: 1830475
 ## SavedVariables: BetterGearingDB
 ## SavedVariablesPerCharacter: BetterGearingCharDB
@@ -19,6 +19,8 @@ Tooltip.lua
 Bags.lua
 Quest.lua
 Recipes.lua
+Sources.lua
+Finder.lua
 Crafting.lua
 Inspect.lua
 Tune.lua

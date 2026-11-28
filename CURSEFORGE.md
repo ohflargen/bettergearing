@@ -36,17 +36,19 @@ Each character appears in the list after it has logged in once with BetterGearin
 
 ### Crafting for other players
 
-Inspect a player and a **"You can craft for <name>"** panel opens beside the inspect window. The BetterGearing tab under the inspect window's side tabs opens and closes it. It lists your recipes that would be upgrades for them, best first, with how much better each is, or the level they need for it. Hover an entry to see the item, and shift-click it to link it in chat ("I can make you this!"). Their spec is shown at the top; click it to change it, and your choice is remembered for that player.
+Inspect a player and click the small **BetterGearing icon** in the inspect window's title bar, next to the close button. The BetterGearing window opens beside it, listing your recipes that would be upgrades for them, best first, with how much better each is, or the level they need for it. Hover an entry to see the item, and shift-click it to link it in chat ("I can make you this!"). Their spec is shown at the top: click it to pick another, and your choice is remembered for that player.
 
-BetterGearing learns your recipes when you open a profession window, so open each of your professions once before using the panel.
+BetterGearing learns your recipes when you open a profession window, so open each of your professions once first.
 
-To browse your whole recipe list with their upgrades marked:
+To browse your whole recipe list with their upgrades marked, target them and type `/bgear view target` (add their spec if the addon guessed wrong, for example `/bgear view target holy`), then open your profession window: the arrows show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name. Players you inspected stay in the **Arrows for:** list, so you can switch back to them later without inspecting again.
 
-1. Inspect the player.
-2. Click the small **BetterGearing icon** in the inspect window's title bar, next to the close button. It turns from gray to full color.
-3. Open your profession window. The arrows now show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name.
+## Finding dungeon upgrades
 
-Their spec is read from their talents. If they play a different spec than the addon picked, target them and type `/bgear view target <spec>` (for example `/bgear view target holy`). The last player you inspected stays in the **Arrows for:** list, so you can switch back to them later without inspecting again.
+The same window has a second view: click the **skull icon** at its top right (the hammer goes back to crafted gear). With the **DungeonJournal** addon installed, it lists every dungeon boss drop, trash drop and dungeon quest reward that would be an upgrade, grouped by dungeon from lowest to highest. Dungeons still too high to run start folded, so you see what you can do now; click one to look ahead.
+
+For yourself, click the BetterGearing icon on your character window (or type `/bgear find`). Click the name at the top to switch to any of your characters.
+
+The two views are kept apart on purpose: show someone what you can craft for them, and plan your own dungeon runs separately.
 
 ## Supported specs
 
@@ -64,10 +66,11 @@ Every class and talent tree has a profile. Protection warriors get separate tank
 | `/bgear view target [spec]` | Inspect your target and judge items for them |
 | `/bgear view <class> [spec]` | Show item scores for any spec |
 | `/bgear view off` | Go back to judging items for yourself |
+| `/bgear find` | Open or close the BetterGearing window (crafted gear and dungeon drops) |
 
 ## Notes
 
-- Bagnon is optional, and needed only for bag arrows. Disable Pawn to avoid two sets of arrows.
+- Bagnon is optional, and needed only for bag arrows. DungeonJournal is optional, and needed only for the dungeon drops window. Disable Pawn to avoid two sets of arrows.
 - English client only: stats are read from tooltip text.
 - Trinkets and "Use:" / "Chance on hit" effects are not scored.
 - Default weights are starting estimates based on leveling stat priorities; tune them to taste with `/bgear`.
