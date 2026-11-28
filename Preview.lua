@@ -1,5 +1,5 @@
 -- BetterGearing: judge items for another character ("preview"), for example while crafting
--- or shopping for an alt. Every character saves a snapshot of its class, spec, level and worn
+-- or shopping for an alt, or for another player you inspected. Every character saves a snapshot of its class, spec, level and worn
 -- gear account-wide, so any of your characters can compare items against another one's gear.
 local _, BG = ...
 
@@ -105,8 +105,63 @@ end
 
 local function Set(preview, message)
     BetterGearingCharDB.preview = preview
-    BG:Print(message)
+    if preview and preview.inspect then
+        BetterGearingCharDB.lastInspect = preview.inspect   -- stays pickable after the preview ends
+    end
+    if message then
+        BG:Print(message)
+    end
     BG:Changed()
+end
+
+local function ClassColored(classFile, text)
+    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    return color and color.colorStr and ("|c" .. color.colorStr .. text .. "|r") or text
+end
+
+--[[ Choices for the recipe list's character picker, in display order:
+    { label, selected = bool, Select = function } for you, each saved character with a profile,
+    and the last player you inspected.
+]]
+function BG:PreviewChoices()
+    local preview = BetterGearingCharDB and BetterGearingCharDB.preview
+    local here = CharKey()
+    local choices = {}
+    local _, myClass = UnitClass("player")
+    table.insert(choices, {
+        label = ClassColored(myClass, UnitName("player")) .. " (you)",
+        selected = self:ArrowTarget() == nil,
+        Select = function() Set(nil) end,
+    })
+
+    local chars = {}
+    for key, snap in pairs(BetterGearingDB.chars) do
+        if key ~= here and #self:ProfilesFor(snap.class, snap.spec) > 0 then
+            table.insert(chars, { key = key, snap = snap })
+        end
+    end
+    table.sort(chars, function(a, b) return (a.snap.name or a.key) < (b.snap.name or b.key) end)
+    for _, entry in ipairs(chars) do
+        local key, snap = entry.key, entry.snap
+        table.insert(choices, {
+            label = string.format("%s (%d %s)", ClassColored(snap.class, snap.name or key), snap.level or 1,
+                SpecLabel(snap.class, snap.spec)),
+            selected = preview ~= nil and preview.char == key,
+            Select = function() Set({ char = key }) end,
+        })
+    end
+
+    local inspected = BetterGearingCharDB.lastInspect
+    if inspected and #self:ProfilesFor(inspected.class, inspected.spec) > 0 then
+        table.insert(choices, {
+            label = string.format("%s (%d %s, inspected)", ClassColored(inspected.class, inspected.name),
+                inspected.level or 1, SpecLabel(inspected.class, inspected.spec)),
+            selected = preview ~= nil and preview.inspect ~= nil and preview.inspect.guid == inspected.guid,
+            Select = function() Set({ inspect = inspected }) end,
+            inspected = true,
+        })
+    end
+    return choices
 end
 
 --[[ Inspecting another player.

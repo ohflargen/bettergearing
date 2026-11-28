@@ -1,5 +1,9 @@
 # BetterGearing
 
+## v0.4.0
+
+- **Character picker in the profession window**: click the "Arrows for:" line above the recipe search box to show recipe arrows for yourself, any of your saved characters, or the last player you inspected.
+
 ## v0.3.0
 
 - **Crafting for other players**: inspect someone and click the new BetterGearing icon in the inspect window's title bar (or `/bgear view target`). Tooltips and your profession recipe list then show which of your recipes would be upgrades for them, compared with the gear they wear right now.

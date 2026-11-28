@@ -1,17 +1,46 @@
-**Spec-aware gear upgrade advice for World of Warcraft: Forever.** A lightweight Pawn replacement that only scores gear for the spec you are actually playing, detected from your talents.
+<!-- Summary field (under 256 characters), paste into the project's Summary, not the description:
+Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows for the spec you play, plus crafting help: see which recipes are upgrades for you, your alts, or any player you inspect.
+-->
+
+**Spec-aware gear upgrade advice for World of Warcraft: Forever.** A lightweight Pawn replacement that scores gear only for the spec you are actually playing, detected from your talents. It also tells crafters which of their recipes are upgrades for themselves, their alts, or anyone they inspect.
 
 ## Features
 
 - **Tooltip verdict on every piece of gear**: upgrade, worse, about the same, or equipped, with the stat changes that decided it and the gain as a percentage of your whole kit.
 - **Upgrade arrows** on Bagnon bag slots, quest rewards, and recipes in the profession window.
-  - Green: an upgrade for your active profile.
-  - Orange: an upgrade only for your other profile (for example a tanking piece while you are solo).
-  - Dimmed arrow with a number: a recipe that becomes an upgrade at that level.
-  - "equipped": a recipe for something you already wear.
-- **Craft for other players**: inspect someone, click the BetterGearing icon in the inspect window's title bar, and your recipe list shows which of your recipes would be upgrades for them.
-- **Previews for your alts**: `/bgear view <character>` judges items against another of your characters' gear, handy while crafting or shopping for them.
+- **Crafting help**: see at a glance which recipes are worth making, and for whom (see below).
 - **Sensible rules**: items you can't equip, and items whose stats are mostly wasted on your spec (spell power on a hunter), are never suggested.
 - **Tunable stat weights** for every class and spec, editable in game with `/bgear`.
+
+## Using it while crafting
+
+Open any profession window. Every recipe that makes gear gets a mark right after its name:
+
+| Mark | Meaning |
+|---|---|
+| Green arrow | An upgrade you can wear now |
+| Orange arrow | An upgrade for your other profile only (tank gear while solo, bear gear for a cat druid) |
+| Dimmed arrow with a number | Becomes an upgrade at that level (up to 5 levels ahead), so you can craft it before you ding |
+| **equipped** | You are already wearing this item |
+| Nothing | Not an upgrade, or not gear |
+
+Hover a recipe's result for the full verdict: how much better it is, as a percentage of your gear, and which stats changed.
+
+### Crafting for your alts
+
+Above the recipe search box is a line that reads **Arrows for: *your name***. Click it and pick any of your characters: the arrows switch to that character's upgrades, judged against the gear they wore when they last logged out.
+
+For example, on your leatherworking hunter, pick your druid to see every leatherworking recipe that would improve the druid's gear. Pick yourself again to switch back.
+
+Each character appears in the list after it has logged in once with BetterGearing enabled.
+
+### Crafting for other players
+
+1. Inspect the player.
+2. Click the small **BetterGearing icon** in the inspect window's title bar, next to the close button. It turns from gray to full color.
+3. Open your profession window. The arrows now show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name.
+
+Their spec is read from their talents. If they play a different spec than the addon picked, target them and type `/bgear view target <spec>` (for example `/bgear view target holy`). The last player you inspected stays in the **Arrows for:** list, so you can switch back to them later without inspecting again.
 
 ## Supported specs
 
@@ -25,16 +54,16 @@ Every class and talent tree has a profile. Protection warriors get separate tank
 | `/bgear status` | Show the detected spec and active profile |
 | `/bgear spec <name\|auto>` | Force a spec, or go back to talent detection |
 | `/bgear profile <id\|auto>` | Force a profile such as `tank` or `solo` |
-| `/bgear view <character>` | Judge items for one of your other characters |
+| `/bgear view <character>` | Judge items for one of your other characters, in tooltips and the recipe list |
 | `/bgear view target [spec]` | Inspect your target and judge items for them |
 | `/bgear view <class> [spec]` | Show item scores for any spec |
-| `/bgear view off` | Stop previewing |
+| `/bgear view off` | Go back to judging items for yourself |
 
 ## Notes
 
 - Bagnon is optional, and needed only for bag arrows. Disable Pawn to avoid two sets of arrows.
 - English client only: stats are read from tooltip text.
 - Trinkets and "Use:" / "Chance on hit" effects are not scored.
-- Default weights are starting estimates based on leveling stat priorities; tune them to taste.
+- Default weights are starting estimates based on leveling stat priorities; tune them to taste with `/bgear`.
 
 Source and issues: [GitHub](https://github.com/ohflargen/bettergearing)

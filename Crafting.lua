@@ -129,20 +129,83 @@ local function QueueRetry()
     end)
 end
 
--- A line above the recipe list naming whose upgrades the arrows show, while that is not you.
-local banner
+-- Character picker above the recipe list: "Arrows for: <who>". Click to choose yourself, one of
+-- your saved characters, or the last player you inspected.
+local picker
+
+local function CurrentChoiceLabel()
+    for _, choice in ipairs(BG:PreviewChoices()) do
+        if choice.selected then
+            return choice.label
+        end
+    end
+    return "you"
+end
 
 local function UpdateBanner()
-    if not banner then
+    if not (picker and BetterGearingDB) then
         return
     end
-    local target = BetterGearingDB and BG:ArrowTarget()
-    if target then
-        banner:SetText("Arrows for " .. target.title)
-        banner:Show()
-    else
-        banner:Hide()
+    picker.text:SetText("Arrows for: " .. CurrentChoiceLabel())
+    picker:SetWidth(picker.text:GetStringWidth() + 16)
+end
+
+local function OpenPicker(button)
+    local choices = BG:PreviewChoices()
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(button, function(_, root)
+            root:CreateTitle("Show recipe arrows for")
+            for index, choice in ipairs(choices) do
+                if choice.inspected and index > 1 then
+                    root:CreateDivider()
+                end
+                root:CreateRadio(choice.label,
+                    function() return choice.selected end,
+                    function()
+                        choice.Select()
+                        return MenuResponse and MenuResponse.Close
+                    end)
+            end
+            if #choices == 1 then
+                root:CreateDivider()
+                root:CreateTitle("Log in on your other characters once to add them.")
+            end
+        end)
+        return
     end
+    -- No menu system: step to the next choice.
+    for index, choice in ipairs(choices) do
+        if choice.selected then
+            choices[index % #choices + 1].Select()
+            return
+        end
+    end
+    choices[1].Select()
+end
+
+local function BuildPicker(list)
+    picker = CreateFrame("Button", nil, list)
+    picker:SetHeight(16)
+    picker:SetPoint("BOTTOMLEFT", list.SearchBox or list, "TOPLEFT", list.SearchBox and -4 or 0, 2)
+    picker.text = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    picker.text:SetPoint("LEFT")
+    picker.text:SetTextColor(0.2, 1, 0.6)
+    picker.arrow = picker:CreateTexture(nil, "OVERLAY")
+    picker.arrow:SetSize(12, 12)
+    picker.arrow:SetPoint("LEFT", picker.text, "RIGHT", 2, -1)
+    picker.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    picker:SetScript("OnClick", OpenPicker)
+    picker:SetScript("OnEnter", function(self)
+        self.text:SetTextColor(0.6, 1, 0.8)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:AddLine("Whose upgrades the arrows show")
+        GameTooltip:AddLine("Click to pick yourself, one of your characters, or the last player you inspected.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    picker:SetScript("OnLeave", function(self)
+        self.text:SetTextColor(0.2, 1, 0.6)
+        GameTooltip:Hide()
+    end)
 end
 
 function Refresh()
@@ -172,10 +235,7 @@ local function Hook()
     end
     scrollBox = box
     local list = page.RecipeList
-    banner = list:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    banner:SetPoint("BOTTOMLEFT", list.SearchBox or list, "TOPLEFT", list.SearchBox and -4 or 0, 3)
-    banner:SetTextColor(0.2, 1, 0.6)
-    banner:Hide()
+    BuildPicker(list)
     if list.HookScript then
         list:HookScript("OnShow", UpdateBanner)
     end
