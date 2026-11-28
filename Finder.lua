@@ -14,13 +14,13 @@ local RENDER_INTERVAL = 0.25    -- while checking items, redraw at most this oft
 
 local MODES = {
     craft = {
-        title = "BetterGearing - crafted gear",
+        title = "BetterGearing - Crafted Gear",
         icon = "Interface\\Icons\\INV_Hammer_20",
         tipTitle = "Crafted gear",
         tip = "Recipes that would be upgrades: yours, your characters', or every profession's.",
     },
     dungeons = {
-        title = "BetterGearing - dungeon drops",
+        title = "BetterGearing - Dungeon Drops",
         icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
         tipTitle = "Dungeon drops",
         tip = "Dungeon drops and quest rewards that would be upgrades (from DungeonJournal).",
