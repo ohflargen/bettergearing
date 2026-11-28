@@ -1,5 +1,11 @@
 # BetterGearing
 
+## Unreleased
+
+- **"You can craft for" panel** beside the inspect window: your recipes that would be upgrades for the player you inspect, best first, with the gain or the level they need. Hover for the item, shift-click to link it in chat. Open and close it with the BetterGearing tab under the inspect window's side tabs.
+- Pick an inspected player's spec from the panel; your pick is remembered per player, also for `/bgear view target <spec>`.
+- Your gear recipes are remembered each time you open a profession window.
+
 ## v0.4.0
 
 - **Character picker in the profession window**: click the "Arrows for:" line above the recipe search box to show recipe arrows for yourself, any of your saved characters, or the last player you inspected.

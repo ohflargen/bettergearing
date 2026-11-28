@@ -11,23 +11,6 @@ local SOON_ALPHA = 0.4
 local scrollBox
 local owner = {}       -- callback owner for the ScrollBox registry
 
-local function OutputLink(recipeID)
-    if not (C_TradeSkillUI and recipeID) then
-        return nil
-    end
-    if C_TradeSkillUI.GetRecipeOutputItemData then
-        local ok, output = pcall(C_TradeSkillUI.GetRecipeOutputItemData, recipeID)
-        if ok and output and output.hyperlink then
-            return output.hyperlink
-        end
-    end
-    if C_TradeSkillUI.GetRecipeItemLink then
-        local ok, link = pcall(C_TradeSkillUI.GetRecipeItemLink, recipeID)
-        if ok and type(link) == "string" and link:find("item:") then
-            return link
-        end
-    end
-end
 
 local function Widgets(row)
     local widgets = row.BetterGearing
@@ -82,7 +65,7 @@ local function Decorate(row, node)
         return true
     end
 
-    local link = OutputLink(recipeInfo.recipeID)
+    local link = BG:RecipeOutputLink(recipeInfo.recipeID)
     local state, soonLevel, equipped = false, nil, false
     if link then
         local ok, result = pcall(BG.Compare, BG, link, active, target and target.who)

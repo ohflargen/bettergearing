@@ -18,6 +18,7 @@ Preview.lua
 Tooltip.lua
 Bags.lua
 Quest.lua
+Recipes.lua
 Crafting.lua
 Inspect.lua
 Tune.lua

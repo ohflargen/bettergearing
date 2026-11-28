@@ -36,6 +36,12 @@ Each character appears in the list after it has logged in once with BetterGearin
 
 ### Crafting for other players
 
+Inspect a player and a **"You can craft for <name>"** panel opens beside the inspect window. The BetterGearing tab under the inspect window's side tabs opens and closes it. It lists your recipes that would be upgrades for them, best first, with how much better each is, or the level they need for it. Hover an entry to see the item, and shift-click it to link it in chat ("I can make you this!"). Their spec is shown at the top; click it to change it, and your choice is remembered for that player.
+
+BetterGearing learns your recipes when you open a profession window, so open each of your professions once before using the panel.
+
+To browse your whole recipe list with their upgrades marked:
+
 1. Inspect the player.
 2. Click the small **BetterGearing icon** in the inspect window's title bar, next to the close button. It turns from gray to full color.
 3. Open your profession window. The arrows now show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name.

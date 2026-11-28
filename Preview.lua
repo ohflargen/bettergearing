@@ -14,6 +14,33 @@ local function SpecLabel(classFile, specId)
     return (spec and spec.label or tostring(specId)) .. " " .. className
 end
 
+function BG:SpecLabel(classFile, specId)
+    return SpecLabel(classFile, specId)
+end
+
+--[[ Specs you picked for other players, by their GUID (account-wide), so you set it once per
+    person: their talents can't always be read, and the talents say nothing about tank vs dps gear. ]]
+function BG:RememberedSpec(guid)
+    local specs = BetterGearingDB and BetterGearingDB.specFor
+    return specs and guid and specs[guid]
+end
+
+function BG:RememberSpec(guid, spec)
+    if not (BetterGearingDB and guid) then
+        return
+    end
+    BetterGearingDB.specFor = BetterGearingDB.specFor or {}
+    BetterGearingDB.specFor[guid] = spec
+    -- Keep an active preview of the same player in step.
+    local preview = BetterGearingCharDB.preview
+    for _, snap in ipairs({ preview and preview.inspect, BetterGearingCharDB.lastInspect }) do
+        if snap and snap.guid == guid then
+            snap.spec, snap.specHow = spec, "chosen"
+        end
+    end
+    self:Changed()
+end
+
 function BG:SaveSnapshot()
     if not BetterGearingDB then
         return
@@ -210,7 +237,7 @@ local function ReadInspect()
 
     local name = UnitName(unit)
     local _, classFile = UnitClass(unit)
-    local spec, how = job.spec, "chosen"
+    local spec, how = job.spec or BG:RememberedSpec(job.guid), "chosen"
     if not spec then
         spec, how = BG:SpecFromTalents(classFile, true)
     end
@@ -247,12 +274,16 @@ function BG:InspectPreview(unit, spec)
         return
     end
 
-    -- Changing the spec of the player already being previewed needs no new inspect.
-    local current = BetterGearingCharDB.preview and BetterGearingCharDB.preview.inspect
-    if spec and current and current.guid == UnitGUID(unit) then
-        current.spec, current.specHow = spec, "chosen"
-        Set(BetterGearingCharDB.preview, "previewing " .. current.name .. " as " .. SpecLabel(classFile, spec) .. ".")
-        return
+    -- A spec you name is remembered for this player. Changing the spec of the player already
+    -- being previewed needs no new inspect.
+    if spec then
+        local current = BetterGearingCharDB.preview and BetterGearingCharDB.preview.inspect
+        local sameAsPreview = current and current.guid == UnitGUID(unit)
+        self:RememberSpec(UnitGUID(unit), spec)
+        if sameAsPreview then
+            self:Print("previewing " .. current.name .. " as " .. SpecLabel(classFile, spec) .. ".")
+            return
+        end
     end
 
     if not (CanInspect and CanInspect(unit)) then
