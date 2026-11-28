@@ -1,12 +1,16 @@
--- BetterGearing: remember the gear your professions can make, so it can be judged for anyone
--- (the inspect window's "you can craft" panel) while the profession window is closed.
--- Saved per character: BetterGearingCharDB.recipes[professionName][recipeID] = item link.
+-- BetterGearing: the gear your characters can craft, and every gear recipe there is.
+--   Each character's learned gear recipes are saved account-wide whenever a profession window opens:
+--     BetterGearingDB.recipes["Name-Realm"][professionName][recipeID] = item link
+--   so any character can see what the others can make. RecipeData.lua lists every recipe in the
+--   game (from WhatsTraining) for the "All professions" list.
 local _, BG = ...
 
 local NOT_GEAR = {
     [""] = true, INVTYPE_BAG = true, INVTYPE_AMMO = true, INVTYPE_QUIVER = true, INVTYPE_BODY = true,
     INVTYPE_TABARD = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true,
 }
+
+local SOURCE_WORDS = { t = "trainer", v = "vendor", q = "quest", d = "drop", c = "crafted", w = "found", x = "discovery" }
 
 -- Link of the item a recipe makes, or nil when the client has not loaded it yet.
 function BG:RecipeOutputLink(recipeID)
@@ -27,13 +31,37 @@ function BG:RecipeOutputLink(recipeID)
     end
 end
 
-local function EquipLoc(link)
+-- Equip slot of an item link or ID, known without asking the server.
+local function EquipLoc(item)
     local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
     if not GetInstant then
         return nil
     end
-    local ok, _, _, _, equipLoc = pcall(GetInstant, link)
+    local ok, _, _, _, equipLoc = pcall(GetInstant, item)
     return ok and equipLoc or nil
+end
+
+local function IsGear(item)
+    local equipLoc = EquipLoc(item)
+    return equipLoc ~= nil and not NOT_GEAR[equipLoc]
+end
+
+local function ItemID(link)
+    return tonumber(link and link:match("item:(%d+)"))
+end
+
+-- All characters' saved recipes. The first call after an update moves this character's recipes
+-- from where older versions kept them (per character) into the account-wide table.
+local function AllSaved()
+    if not BetterGearingDB then
+        return {}
+    end
+    BetterGearingDB.recipes = BetterGearingDB.recipes or {}
+    if BetterGearingCharDB and BetterGearingCharDB.recipes then
+        BetterGearingDB.recipes[BG:CharKey()] = BetterGearingCharDB.recipes
+        BetterGearingCharDB.recipes = nil
+    end
+    return BetterGearingDB.recipes
 end
 
 local function ProfessionName()
@@ -62,7 +90,7 @@ local function NotYours()
 end
 
 local function Scan()
-    if not (BetterGearingCharDB and C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) or NotYours() then
+    if not (BetterGearingDB and C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) or NotYours() then
         return
     end
     local profession = ProfessionName()
@@ -75,28 +103,34 @@ local function Scan()
         local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
         if okInfo and info and info.learned ~= false then
             local link = BG:RecipeOutputLink(recipeID)
-            local equipLoc = link and EquipLoc(link)
-            if link and equipLoc and not NOT_GEAR[equipLoc] then
+            if link and IsGear(link) then
                 gear[recipeID] = link
             elseif not link then
                 missing = true
             end
         end
     end
-    BetterGearingCharDB.recipes = BetterGearingCharDB.recipes or {}
-    local before = BetterGearingCharDB.recipes[profession]
-    BetterGearingCharDB.recipes[profession] = gear
+    local saved = AllSaved()
+    local key = BG:CharKey()
+    saved[key] = saved[key] or {}
+    local before = saved[key][profession]
+    saved[key][profession] = gear
     if not before then
-        BG:Changed()   -- first scan of this profession: let an open inspect panel pick it up
+        BG:Changed()   -- first scan of this profession: let an open window pick it up
     end
     return missing
 end
 
--- Has this character saved any craftable gear yet?
-function BG:HasCraftableGear()
-    for _, gear in pairs(BetterGearingCharDB and BetterGearingCharDB.recipes or {}) do
-        if next(gear) then
-            return true
+-- Has this character saved any craftable gear yet? (any of your characters with anyone = true)
+function BG:HasCraftableGear(anyone)
+    local saved = AllSaved()
+    for key, professions in pairs(saved) do
+        if anyone or key == self:CharKey() then
+            for _, gear in pairs(professions) do
+                if next(gear) then
+                    return true
+                end
+            end
         end
     end
     return false
@@ -134,29 +168,66 @@ function BG:UpgradeBefore(a, b)
     return a.delta > b.delta
 end
 
---[[ BG:CraftableFor(who, profiles, lookahead)
-    Your saved recipes that are upgrades for that character. Returns list, pending:
-      { link, profession, delta, level, profile, other } (see BestUpgrade), sorted by UpgradeBefore.
-    pending = true when some items are not loaded yet (call again shortly).
-]]
-function BG:CraftableFor(who, profiles, lookahead)
-    local list, seen, pending = {}, {}, false
-    for profession, gear in pairs(BetterGearingCharDB and BetterGearingCharDB.recipes or {}) do
-        for _, link in pairs(gear) do
-            if not seen[link] then
-                seen[link] = true
-                local best = self:BestUpgrade(link, who, profiles, lookahead)
-                if best == "pending" then
-                    pending = true
-                elseif best then
-                    best.link, best.profession = link, profession
-                    table.insert(list, best)
+--[[ BG:CraftCandidates(scope) -> list of { id, link, profession, crafters, skill, sources, mine }
+    Gear that could be crafted, for BG:ScanItems. scope:
+      "mine"  : recipes this character knows
+      "chars" : recipes any of your characters knows
+      "all"   : every gear recipe there is, whether or not one of your characters knows it
+    crafters = names of your characters who know the recipe (empty when none do); mine = this
+    character knows it. skill and sources (words) come from the recipe list, for "all". ]]
+function BG:CraftCandidates(scope)
+    local list, byItem = {}, {}
+    local here = self:CharKey()
+    local function Get(id, profession)
+        local candidate = byItem[id]
+        if not candidate then
+            candidate = { id = id, profession = profession, crafters = {}, mine = false }
+            byItem[id] = candidate
+            list[#list + 1] = candidate
+        end
+        return candidate
+    end
+
+    for key, professions in pairs(AllSaved()) do
+        if scope ~= "mine" or key == here then
+            local snap = BetterGearingDB.chars[key]
+            local name = snap and snap.name or key:match("^[^-]+") or key
+            for profession, gear in pairs(professions) do
+                for _, link in pairs(gear) do
+                    local id = ItemID(link)
+                    if id then
+                        local candidate = Get(id, profession)
+                        candidate.link = candidate.link or link
+                        if key == here then
+                            candidate.mine = true
+                        elseif not tContains(candidate.crafters, name) then
+                            table.insert(candidate.crafters, name)
+                        end
+                    end
                 end
             end
         end
     end
-    table.sort(list, function(a, b) return self:UpgradeBefore(a, b) end)
-    return list, pending
+
+    if scope == "all" then
+        for profession, recipes in pairs(self.RECIPE_DATA or {}) do
+            for _, recipe in ipairs(recipes) do
+                local id = recipe[3]
+                if IsGear(id) then
+                    local candidate = Get(id, profession)
+                    if not candidate.skill then
+                        candidate.skill = recipe[2]
+                        local words = {}
+                        for code in tostring(recipe[4] or ""):gmatch(".") do
+                            words[#words + 1] = SOURCE_WORDS[code]
+                        end
+                        candidate.sources = #words > 0 and table.concat(words, ", ") or nil
+                    end
+                end
+            end
+        end
+    end
+    return list
 end
 
 -- Scan shortly after the recipe list settles; retry once if some outputs were not loaded yet.

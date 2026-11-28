@@ -116,27 +116,24 @@ function BG:DungeonInfo(name)
     return all and all.dungeons[name]
 end
 
---[[ BG:ScanDungeons(who, profiles, onUpdate)
-    Checks every dungeon item for that character, a batch per frame, and asks the server for items
-    it has not seen yet. onUpdate(results, done, checked, total) is called as it goes and when done;
-    results are BestUpgrade entries plus { id, link, sources }. Starting a new scan stops the last.
-    Returns false when DungeonJournal is not installed. ]]
+--[[ BG:ScanItems(candidates, who, profiles, onUpdate)
+    Checks each candidate { id, link (optional) , ... } for that character, a batch per frame, and
+    asks the server for items it has not seen yet. onUpdate(results, done, checked, total) is called
+    as it goes and when done. Each result is a BestUpgrade entry plus { id, link, candidate }.
+    Starting a new scan stops the last one. ]]
 local job
 
-function BG:StopDungeonScan()
+function BG:StopScan()
     job = nil
 end
+BG.StopDungeonScan = BG.StopScan
 
-function BG:ScanDungeons(who, profiles, onUpdate)
-    local all = Data()
-    if not all then
-        return false
-    end
+function BG:ScanItems(candidates, who, profiles, onUpdate)
     local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
-    local this = { queue = all.ids, index = 1, waiting = {}, rounds = 0, results = {}, checked = 0 }
+    local this = { queue = candidates, index = 1, waiting = {}, rounds = 0, results = {}, checked = 0 }
     job = this
-    local total = #all.ids
+    local total = #candidates
 
     local function Step()
         if job ~= this then
@@ -144,18 +141,22 @@ function BG:ScanDungeons(who, profiles, onUpdate)
         end
         local last = math.min(this.index + BATCH - 1, #this.queue)
         for i = this.index, last do
-            local id = this.queue[i]
-            local best = self:BestUpgrade("item:" .. id, who, profiles, LOOKAHEAD_LEVELS)
+            local candidate = this.queue[i]
+            local link = candidate.link or ("item:" .. candidate.id)
+            local best = self:BestUpgrade(link, who, profiles, LOOKAHEAD_LEVELS)
             if best == "pending" then
-                this.waiting[#this.waiting + 1] = id
-                if RequestLoad then
-                    pcall(RequestLoad, id)
+                this.waiting[#this.waiting + 1] = candidate
+                if RequestLoad and candidate.id then
+                    pcall(RequestLoad, candidate.id)
                 end
             else
                 this.checked = this.checked + 1
                 if best then
-                    local _, link = GetInfo(id)
-                    best.id, best.link, best.sources = id, link or ("item:" .. id), all.items[id]
+                    if not candidate.link then
+                        local _, loaded = GetInfo(candidate.id)
+                        link = loaded or link
+                    end
+                    best.id, best.link, best.candidate = candidate.id, link, candidate
                     this.results[#this.results + 1] = best
                 end
             end
@@ -178,4 +179,19 @@ function BG:ScanDungeons(who, profiles, onUpdate)
     end
     Step()
     return true
+end
+
+--[[ BG:ScanDungeons(who, profiles, onUpdate)
+    ScanItems over every dungeon item; each result's candidate carries { id, sources }.
+    Returns false when DungeonJournal is not installed. ]]
+function BG:ScanDungeons(who, profiles, onUpdate)
+    local all = Data()
+    if not all then
+        return false
+    end
+    local candidates = {}
+    for _, id in ipairs(all.ids) do
+        candidates[#candidates + 1] = { id = id, sources = all.items[id] }
+    end
+    return self:ScanItems(candidates, who, profiles, onUpdate)
 end

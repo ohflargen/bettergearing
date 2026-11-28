@@ -13,3 +13,4 @@ ignore:
   - .pkgmeta
   - CURSEFORGE.md
   - gallery
+  - tools

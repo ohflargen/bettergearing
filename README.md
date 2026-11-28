@@ -15,7 +15,7 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
 - **Character picker in the profession window**: the "Arrows for:" line above the recipe search box is clickable. Pick yourself, any of your saved characters, or the last player you inspected, and the recipe arrows switch to them (for example, see what your leatherworker can make for your druid).
 - **Crafting for other players**: `/bgear view target` inspects your target and makes them the preview: tooltips and your recipe list then show which of your recipes would be upgrades for them, and the "Arrows for:" picker above the recipe search box shows whose upgrades the arrows are for. Their spec is read from their talents; if it can't be, or they play another spec, set it with `/bgear view target <spec>` (for example `holy`). `/bgear view off` goes back to your own upgrades.
 - **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player), or type `/bgear find`. It opens beside that window and lists upgrades, wearable now or within 5 levels, in two views picked with the icons at its top right:
-  - **Crafted gear**: your recipes that would be upgrades, best first, with the gain or the level they need. Your recipes are learned each time you open a profession window, so open each of your professions once.
+  - **Crafted gear**: recipes that would be upgrades, grouped by profession, best first, with the gain or the level they need. "Showing:" picks which recipes: this character's, all your characters' (with who can make each), or all professions (every gear recipe, with the skill needed and where it is learned, and who of yours already knows it). Recipes are learned each time a character opens a profession window and are saved account-wide, so log in on each crafter and open each profession once.
   - **Dungeon drops**: boss drops, trash drops and dungeon quest rewards, grouped by dungeon from lowest to highest. Dungeons still too high for them start folded; click a dungeon to fold or unfold it. The data comes from the DungeonJournal (ForeverDungeonJournal) addon, which must be installed; BetterGearing reads it in game and ships none of it.
 
   Click "Upgrades for" at the top to switch to any of your characters or the last player you inspected, or to pick an inspected player's spec (remembered per player). Hover a row for the item, shift-click to link it in chat.
@@ -71,6 +71,14 @@ git push origin main v0.3.0
 A GitHub Action (`.github/workflows/release.yml`) runs the [BigWigs packager](https://github.com/BigWigsMods/packager), which builds the zip, stamps the tag into the toc's `@project-version@`, uploads it to CurseForge (project 1830475, using the `CF_API_KEY` repository secret) and attaches it to a GitHub release. Tags containing `alpha` or `beta` are uploaded as alpha or beta files.
 
 The CurseForge project description is not uploaded by the packager. Its text lives in `CURSEFORGE.md`; paste it into the project's description editor (Markdown) when it changes.
+
+## Recipe data
+
+`RecipeData.lua` (every gear recipe, for the "All professions" list) is generated from the [WhatsTraining](https://www.curseforge.com/projects/324944) addon's Forever recipe lists, by Sveng, used under the MIT License (included in the file). When WhatsTraining adds recipes, regenerate it from this folder with WhatsTraining installed next to it:
+
+```
+python3 tools/gen_recipes.py ../WhatsTraining RecipeData.lua
+```
 
 ## Commands
 

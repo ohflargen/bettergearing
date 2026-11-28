@@ -7,6 +7,11 @@ local function CharKey()
     return UnitName("player") .. "-" .. (GetRealmName() or "")
 end
 
+-- "Name-Realm" of the logged-in character, the key for account-wide per-character data.
+function BG:CharKey()
+    return CharKey()
+end
+
 local function SpecLabel(classFile, specId)
     local classData = BG.SPECS[classFile]
     local spec = classData and classData.specs[specId]

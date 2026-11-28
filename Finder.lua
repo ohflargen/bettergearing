@@ -1,6 +1,7 @@
 -- BetterGearing: the BetterGearing window. For you, one of your characters, or a player you
 -- inspect, it lists upgrades in two views, switched with the icons at its top right:
---   crafted  : your saved recipes (Recipes.lua) that would be upgrades for them
+--   crafted  : gear that can be crafted (Recipes.lua), grouped by profession: your recipes, all your
+--              characters' recipes, or every recipe there is ("Showing:" picks which)
 --   dungeons : dungeon drops and dungeon quest rewards from DungeonJournal (Sources.lua), grouped by
 --              dungeon, lowest first; dungeons still too high for them start folded
 -- Opened by the small icon in the character and inspect windows' title bars (Inspect.lua), or /bgear find.
@@ -9,16 +10,14 @@ local _, BG = ...
 local WIDTH, HEIGHT = 420, 540
 local ROW_HEIGHT = 30
 local LIST_TOP = 78
-local LOOKAHEAD_LEVELS = 5      -- same as the recipe list's dimmed arrows
-local RENDER_INTERVAL = 0.25    -- while scanning dungeons, redraw at most this often
+local RENDER_INTERVAL = 0.25    -- while checking items, redraw at most this often
 
 local MODES = {
     craft = {
         title = "BetterGearing - crafted gear",
         icon = "Interface\\Icons\\INV_Hammer_20",
         tipTitle = "Crafted gear",
-        tip = "Your recipes that would be upgrades.",
-        hint = "Your recipes, wearable now or within 5 levels. Shift-click an item to link it in chat.",
+        tip = "Recipes that would be upgrades: yours, your characters', or every profession's.",
     },
     dungeons = {
         title = "BetterGearing - dungeon drops",
@@ -30,6 +29,21 @@ local MODES = {
 }
 local MODE_ORDER = { "craft", "dungeons" }
 
+local SCOPES = {
+    { key = "mine", label = "Your recipes", tip = "Recipes this character knows." },
+    { key = "chars", label = "Your characters' recipes", tip = "Recipes any of your characters knows, with who can make each." },
+    { key = "all", label = "All professions", tip = "Every gear recipe, whether or not you know it, with the skill needed and where it is learned." },
+}
+
+local PROFESSION_ICONS = {
+    Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
+    Leatherworking = "Interface\\Icons\\Trade_LeatherWorking",
+    Tailoring = "Interface\\Icons\\Trade_Tailoring",
+    Engineering = "Interface\\Icons\\Trade_Engineering",
+    Enchanting = "Interface\\Icons\\Trade_Engraving",
+    Alchemy = "Interface\\Icons\\Trade_Alchemy",
+}
+
 local window
 local host                      -- the window it was opened beside; closing that closes this
 local hookedHosts = {}
@@ -37,11 +51,10 @@ local rows = {}
 local modeButtons = {}
 local target = { me = true }    -- whose upgrades (see BG:ResolveTarget)
 local who, profiles
-local generation = 0            -- bumped by every Start, so stale timers stop
-local craftEntries, craftPending, craftTries = {}, false, 0
 local results, scanning, checked, total = {}, false, 0, 0
-local lines = {}                -- what the list shows
-local collapsed = {}            -- dungeon name -> folded (true) or unfolded (false) by a click; see IsFolded
+local keepUntilDone = false     -- a refresh: keep showing the old list until the new one is complete
+local lines = {}                -- what the list shows: { group } headers and { entry, from } items
+local collapsed = {}            -- group name -> folded (true) or unfolded (false) by a click; see IsFolded
 local offset = 0
 local lastRender = 0
 local toggledListeners = {}
@@ -51,6 +64,19 @@ local KIND_PREFIX = { quest = "Quest: ", shared = "Rare drop: ", trash = "" }
 
 local function Mode()
     return BetterGearingDB and BetterGearingDB.finderMode == "dungeons" and "dungeons" or "craft"
+end
+
+local function Scope()
+    local scope = BetterGearingDB and BetterGearingDB.craftScope
+    return (scope == "chars" or scope == "all") and scope or "mine"
+end
+
+local function ScopeLabel()
+    for _, scope in ipairs(SCOPES) do
+        if scope.key == Scope() then
+            return scope.label
+        end
+    end
 end
 
 --[[ Notifications for the title-bar icons (lit while the window shows their character). ]]
@@ -80,7 +106,7 @@ local function ItemInfo(link)
     return name, quality, equipLoc, icon
 end
 
---[[ Dungeon view ]]
+--[[ Grouping: by dungeon, or by profession ]]
 
 -- A dungeon they can't run yet (its level range starts above them) starts folded; a click on its
 -- header unfolds it. collapsed[name] holds those clicks: true = folded, false = unfolded.
@@ -96,7 +122,7 @@ local function IsFolded(group)
     return choice
 end
 
-local function SourceText(sources)
+local function DungeonSourceText(sources)
     local parts = {}
     for _, source in ipairs(sources) do
         parts[#parts + 1] = (KIND_PREFIX[source.kind] or "") .. source.from
@@ -104,46 +130,100 @@ local function SourceText(sources)
     return table.concat(parts, ", ")
 end
 
--- Group the results by dungeon, lowest dungeon first. An item that drops in several dungeons
--- appears in each. Returns the number of dungeons.
-local function BuildDungeonLines()
+-- Who can make a crafted item, or how to learn it, depending on the list shown.
+local function CraftSourceText(candidate)
+    local scope = Scope()
+    if scope == "mine" then
+        return ""
+    end
+    local known = {}
+    if candidate.mine then
+        known[1] = "you"
+    end
+    for _, name in ipairs(candidate.crafters or {}) do
+        known[#known + 1] = name
+    end
+    if #known > 0 then
+        return "|cff40ff40" .. (scope == "all" and "Known by " or "") .. table.concat(known, ", ") .. "|r"
+    end
+    local text = candidate.skill and ("Skill " .. candidate.skill) or ""
+    if candidate.sources then
+        text = text .. (text ~= "" and ", " or "") .. candidate.sources
+    end
+    return text
+end
+
+-- The groups a result belongs to: { name, from } each. An item that drops in several dungeons
+-- belongs to each of them.
+local function GroupsOf(entry)
+    local candidate = entry.candidate or {}
+    if Mode() == "craft" then
+        return { { name = candidate.profession or "?", from = CraftSourceText(candidate) } }
+    end
+    local perDungeon, order = {}, {}
+    for _, source in ipairs(candidate.sources or {}) do
+        if not perDungeon[source.dungeon] then
+            perDungeon[source.dungeon] = {}
+            order[#order + 1] = source.dungeon
+        end
+        table.insert(perDungeon[source.dungeon], source)
+    end
+    local groups = {}
+    for _, dungeon in ipairs(order) do
+        groups[#groups + 1] = { name = dungeon, from = DungeonSourceText(perDungeon[dungeon]) }
+    end
+    return groups
+end
+
+local function GroupInfo(name)
+    if Mode() == "craft" then
+        return { icon = PROFESSION_ICONS[name] }
+    end
+    return BG:DungeonInfo(name) or {}
+end
+
+-- Dungeons lowest first; professions this character has first, then by name.
+local function GroupBefore(a, b)
+    if Mode() == "craft" then
+        if a.mine ~= b.mine then
+            return a.mine
+        end
+        return a.name < b.name
+    end
+    local aLevel, bLevel = a.info.minLevel or 999, b.info.minLevel or 999
+    if aLevel ~= bLevel then
+        return aLevel < bLevel
+    end
+    return a.name < b.name
+end
+
+-- Returns the number of groups.
+local function BuildLines()
     local groups, byName = {}, {}
     for _, entry in ipairs(results) do
-        local perDungeon = {}
-        for _, source in ipairs(entry.sources or {}) do
-            local list = perDungeon[source.dungeon]
-            if not list then
-                list = {}
-                perDungeon[source.dungeon] = list
-            end
-            list[#list + 1] = source
-        end
-        for dungeon, sources in pairs(perDungeon) do
-            local group = byName[dungeon]
+        for _, membership in ipairs(GroupsOf(entry)) do
+            local group = byName[membership.name]
             if not group then
-                group = { name = dungeon, info = BG:DungeonInfo(dungeon) or {}, items = {} }
-                byName[dungeon] = group
+                group = { name = membership.name, info = GroupInfo(membership.name), items = {}, mine = false }
+                byName[membership.name] = group
                 groups[#groups + 1] = group
             end
-            group.items[#group.items + 1] = { entry = entry, from = SourceText(sources) }
+            group.items[#group.items + 1] = { entry = entry, from = membership.from }
+            if entry.candidate and entry.candidate.mine then
+                group.mine = true
+            end
         end
     end
     for _, group in ipairs(groups) do
         table.sort(group.items, function(a, b) return BG:UpgradeBefore(a.entry, b.entry) end)
     end
-    table.sort(groups, function(a, b)
-        local aLevel, bLevel = a.info.minLevel or 999, b.info.minLevel or 999
-        if aLevel ~= bLevel then
-            return aLevel < bLevel
-        end
-        return a.name < b.name
-    end)
+    table.sort(groups, GroupBefore)
     lines = {}
     for _, group in ipairs(groups) do
         lines[#lines + 1] = { group = group }
         if not IsFolded(group) then
             for _, item in ipairs(group.items) do
-                lines[#lines + 1] = { entry = item.entry, from = item.from }
+                lines[#lines + 1] = item
             end
         end
     end
@@ -173,15 +253,6 @@ local function LevelRangeText(info)
     return " |cff" .. color .. info.minLevel .. "-" .. high .. "|r"
 end
 
---[[ Crafted view ]]
-
-local function BuildCraftLines()
-    lines = {}
-    for _, entry in ipairs(craftEntries) do
-        lines[#lines + 1] = { entry = entry, from = entry.profession }
-    end
-end
-
 --[[ Drawing ]]
 
 local function TargetName()
@@ -192,32 +263,37 @@ local function TargetName()
     return "you"
 end
 
-local function MessageAndStatus(dungeons)
+local function MessageAndStatus(groups)
     local name = TargetName()
     if not who then
         return "No profile for this character's spec yet.", ""
     end
-    if Mode() == "craft" then
-        if not BG:HasCraftableGear() then
-            return "No gear recipes saved for this character yet. Open each of your profession windows once so BetterGearing can learn them.", ""
-        end
-        if #craftEntries == 0 then
-            return craftPending and "Loading item data..." or ("None of your recipes are upgrades for " .. name .. " right now."), ""
-        end
-        local count = #craftEntries
-        return nil, count .. (count == 1 and " recipe is an upgrade." or " recipes are upgrades.")
+    local craft = Mode() == "craft"
+    if craft and Scope() == "mine" and not BG:HasCraftableGear() then
+        return "No gear recipes saved for this character yet. Open each of your profession windows once so BetterGearing can learn them.", ""
     end
-    if not BG:HasDungeonData() then
+    if craft and Scope() == "chars" and not BG:HasCraftableGear(true) then
+        return "No recipes saved yet. Log in on each of your crafters and open their profession windows once.", ""
+    end
+    if not craft and not BG:HasDungeonData() then
         return "Dungeon drops come from the DungeonJournal addon (ForeverDungeonJournal). Install and enable it to use this view.", ""
     end
     local status = ""
     if scanning then
         status = string.format("Checking items: %d of %d...", checked, total)
     elseif #results > 0 then
-        status = string.format("%d upgrades in %d dungeons. Click a dungeon to fold it.", #results, dungeons)
+        status = string.format("%d upgrades in %d %s.", #results, groups,
+            craft and (groups == 1 and "profession" or "professions") or (groups == 1 and "dungeon" or "dungeons"))
+        status = status .. " Shift-click an item to link it."
     end
     if #results == 0 then
-        return scanning and "Checking dungeon items..." or ("No dungeon drops or quest rewards are upgrades for " .. name .. " right now."), status
+        if scanning then
+            return "Checking items...", status
+        end
+        if craft then
+            return "None of these recipes are upgrades for " .. name .. " right now.", status
+        end
+        return "No dungeon drops or quest rewards are upgrades for " .. name .. " right now.", status
     end
     return nil, status
 end
@@ -227,12 +303,7 @@ function Render()
         return
     end
     lastRender = GetTime()
-    local dungeons = 0
-    if Mode() == "craft" then
-        BuildCraftLines()
-    else
-        dungeons = BuildDungeonLines()
-    end
+    local groups = BuildLines()
     local visible = #rows
     offset = math.max(0, math.min(offset, #lines - visible))
     for index, row in ipairs(rows) do
@@ -244,15 +315,21 @@ function Render()
             local entry = line.entry
             local name, quality, equipLoc, icon = ItemInfo(entry.link)
             local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-            local indent = Mode() == "dungeons" and 14 or 2
             row.band:Hide()
             row.icon:SetTexture(icon)
             row.icon:SetAlpha(entry.level and 0.5 or 1)
-            row.icon:SetPoint("LEFT", indent, 0)
+            row.icon:SetPoint("LEFT", 14, 0)
             row.name:SetFontObject("GameFontHighlightSmall")
             row.name:SetText((color and color.hex or "|cffffffff") .. (name or "?") .. "|r")
+            local parts = {}
             local slot = equipLoc and _G[equipLoc] or ""
-            row.detail:SetText(line.from .. (slot ~= "" and (" - " .. slot) or ""))
+            if slot ~= "" then
+                parts[#parts + 1] = slot
+            end
+            if line.from and line.from ~= "" then
+                parts[#parts + 1] = line.from
+            end
+            row.detail:SetText(table.concat(parts, " - "))
             row.gain:SetText(BG:FormatGain(entry, who))
             row:Show()
         else
@@ -270,7 +347,7 @@ function Render()
         end
     end
 
-    local message, status = MessageAndStatus(dungeons)
+    local message, status = MessageAndStatus(groups)
     window.message:SetText(message or "")
     window.message:SetShown(message ~= nil)
     if #lines > visible then
@@ -281,20 +358,16 @@ end
 
 --[[ Filling the lists ]]
 
-local function RefreshCraft(gen)
-    if gen ~= generation or not window:IsShown() then
+local function OnScan(list, done, nowChecked, nowTotal)
+    checked, total, scanning = nowChecked, nowTotal, not done
+    if keepUntilDone and not done then
+        if GetTime() - lastRender >= RENDER_INTERVAL then
+            Render()
+        end
         return
     end
-    craftEntries, craftPending = BG:CraftableFor(who, profiles, LOOKAHEAD_LEVELS)
-    Render()
-    if craftPending and craftTries < 10 then
-        craftTries = craftTries + 1
-        C_Timer.After(0.5, function() RefreshCraft(gen) end)
-    end
-end
-
-local function OnScan(list, done, nowChecked, nowTotal)
-    results, checked, total, scanning = list, nowChecked, nowTotal, not done
+    keepUntilDone = false
+    results = list
     if done or GetTime() - lastRender >= RENDER_INTERVAL then
         Render()
     end
@@ -309,24 +382,22 @@ local function UpdateModeButtons()
     end
 end
 
-local function SetTargetText(label)
-    local text = window.target.text
-    local maxWidth = WIDTH - 110
-    text:SetWidth(0)
-    text:SetFontObject("GameFontNormal")
-    text:SetText("Upgrades for " .. (label or "?"))
-    if text:GetStringWidth() > maxWidth then
-        text:SetFontObject("GameFontNormalSmall")
-        if text:GetStringWidth() > maxWidth then
-            text:SetWidth(maxWidth)
+local function FitText(button, text, maxWidth)
+    local label = button.text
+    label:SetWidth(0)
+    label:SetFontObject(button.font)
+    label:SetText(text)
+    if label:GetStringWidth() > maxWidth then
+        label:SetFontObject(button.smallFont)
+        if label:GetStringWidth() > maxWidth then
+            label:SetWidth(maxWidth)
         end
     end
-    window.target:SetWidth(math.min(text:GetStringWidth(), maxWidth) + 18)
+    button:SetWidth(math.min(label:GetStringWidth(), maxWidth) + 18)
 end
 
 -- (Re)fill the window for the current target and view. keepScroll: a refresh of the same list.
 function Start(keepScroll)
-    generation = generation + 1
     local label
     who, profiles, label = BG:ResolveTarget(target)
     if not who and not target.me then
@@ -335,28 +406,35 @@ function Start(keepScroll)
     end
     local mode = Mode()
     window.title:SetText(MODES[mode].title)
-    window.hint:SetText(MODES[mode].hint)
-    SetTargetText(label)
+    FitText(window.target, "Upgrades for " .. (label or "?"), WIDTH - 110)
     UpdateModeButtons()
+    if mode == "craft" then
+        window.hint:Hide()
+        FitText(window.scope, "Showing: " .. ScopeLabel(), WIDTH - 40)
+        window.scope:Show()
+    else
+        window.scope:Hide()
+        window.hint:SetText(MODES[mode].hint)
+        window.hint:Show()
+    end
     if not keepScroll then
         offset = 0
     end
-    BG:StopDungeonScan()
-    scanning = false
-    if mode == "craft" then
-        craftEntries, craftPending, craftTries = {}, false, 0
-        if who then
-            RefreshCraft(generation)
-        else
-            Render()
-        end
-    else
-        results, checked, total = {}, 0, 0
-        if who then
-            BG:ScanDungeons(who, profiles, OnScan)   -- its first batch runs now and sets scanning
-        end
-        Render()
+    BG:StopScan()
+    keepUntilDone = keepScroll and #results > 0
+    if not keepUntilDone then
+        results = {}
     end
+    scanning, checked, total = false, 0, 0
+    if who then
+        if mode == "craft" then
+            BG:ScanItems(BG:CraftCandidates(Scope()), who, profiles, OnScan)
+        else
+            BG:ScanDungeons(who, profiles, OnScan)
+        end
+        -- (the first batch runs right away and sets scanning)
+    end
+    Render()
     Toggled()
 end
 
@@ -406,6 +484,55 @@ local function OpenTargetMenu(owner)
             end)
         end
     end)
+end
+
+local function OpenScopeMenu(owner)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        return
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Show recipes")
+        for _, scope in ipairs(SCOPES) do
+            local button = root:CreateRadio(scope.label, function() return Scope() == scope.key end, function()
+                if Scope() ~= scope.key then
+                    BetterGearingDB.craftScope = scope.key
+                    collapsed = {}
+                    Start()
+                end
+                return MenuResponse and MenuResponse.Close
+            end)
+            if button and button.SetTooltip then
+                button:SetTooltip(function(tooltip)
+                    tooltip:AddLine(scope.label)
+                    tooltip:AddLine(scope.tip, 1, 1, 1, true)
+                end)
+            end
+        end
+    end)
+end
+
+-- A line of text with a small down-arrow after it that opens a menu.
+local function CreateMenuLine(font, smallFont, onClick, tipTitle, tipText)
+    local button = CreateFrame("Button", nil, window)
+    button:SetHeight(18)
+    button.font, button.smallFont = font, smallFont
+    button.text = button:CreateFontString(nil, "OVERLAY", font)
+    button.text:SetPoint("LEFT")
+    button.text:SetJustifyH("LEFT")
+    button.text:SetWordWrap(false)
+    local arrow = button:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(12, 12)
+    arrow:SetPoint("LEFT", button.text, "RIGHT", 2, -1)
+    arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:AddLine(tipTitle)
+        GameTooltip:AddLine(type(tipText) == "function" and tipText() or tipText, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    return button
 end
 
 local function CreateRow(index)
@@ -524,27 +651,16 @@ local function Build()
     window.title:SetPoint("TOP", 0, -5)
 
     -- "Upgrades for <name> (level spec)": click to pick whose, and an inspected player's spec.
-    local targetButton = CreateFrame("Button", nil, window)
-    targetButton:SetHeight(18)
-    targetButton:SetPoint("TOPLEFT", 14, -34)
-    targetButton.text = targetButton:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    targetButton.text:SetPoint("LEFT")
-    targetButton.text:SetJustifyH("LEFT")
-    targetButton.text:SetWordWrap(false)
-    local arrow = targetButton:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(12, 12)
-    arrow:SetPoint("LEFT", targetButton.text, "RIGHT", 2, -1)
-    arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-    targetButton:SetScript("OnClick", OpenTargetMenu)
-    targetButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-        GameTooltip:AddLine("Whose upgrades")
-        GameTooltip:AddLine("Click to pick yourself, one of your characters, or a player you inspected"
-            .. (target.inspect and ", or the spec to judge this player as." or "."), 1, 1, 1, true)
-        GameTooltip:Show()
+    window.target = CreateMenuLine("GameFontNormal", "GameFontNormalSmall", OpenTargetMenu, "Whose upgrades", function()
+        return "Click to pick yourself, one of your characters, or a player you inspected"
+            .. (target.inspect and ", or the spec to judge this player as." or ".")
     end)
-    targetButton:SetScript("OnLeave", GameTooltip_Hide)
-    window.target = targetButton
+    window.target:SetPoint("TOPLEFT", 14, -34)
+
+    -- Crafted view: "Showing: <which recipes>".
+    window.scope = CreateMenuLine("GameFontHighlightSmall", "GameFontHighlightSmall", OpenScopeMenu, "Which recipes",
+        "Click to show your recipes, all your characters' recipes, or every profession's. Items are wearable now or within 5 levels.")
+    window.scope:SetPoint("TOPLEFT", 16, -56)
 
     for index, key in ipairs(MODE_ORDER) do
         CreateModeButton(key, index)
@@ -571,9 +687,8 @@ local function Build()
     end
 
     window:SetScript("OnHide", function()
-        generation = generation + 1
-        BG:StopDungeonScan()
-        scanning = false
+        BG:StopScan()
+        scanning, keepUntilDone = false, false
         Toggled()
     end)
 end

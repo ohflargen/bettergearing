@@ -18,6 +18,7 @@ Preview.lua
 Tooltip.lua
 Bags.lua
 Quest.lua
+RecipeData.lua
 Recipes.lua
 Sources.lua
 Finder.lua

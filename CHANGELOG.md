@@ -3,10 +3,11 @@
 ## Unreleased
 
 - **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player). Switch with the "Upgrades for" line at the top to any of your characters or the last player you inspected. Two views, picked with the icons at its top right:
-  - **Crafted gear**: your recipes that would be upgrades, best first, with the gain or the level they need. Hover for the item, shift-click to link it in chat ("I can make you this!").
+  - **Crafted gear**: recipes that would be upgrades, grouped by profession, best first, with the gain or the level they need. Hover for the item, shift-click to link it in chat ("I can make you this!"). "Showing:" picks the recipes: this character's, all your characters' (with who can make each), or **all professions**, including recipes none of your characters knows, with the skill needed and where it is learned.
   - **Dungeon drops** (needs the DungeonJournal addon): boss drops, trash drops and dungeon quest rewards that would be upgrades, grouped by dungeon from lowest to highest; dungeons still too high to run start folded.
 - Pick an inspected player's spec from the "Upgrades for" menu; your pick is remembered per player, also for `/bgear view target <spec>`.
-- Your gear recipes are remembered each time you open a profession window.
+- Your gear recipes are remembered each time you open a profession window, now account-wide, so every character can see what the others can make. Recipes saved by an earlier version move over by themselves.
+- The all-professions recipe list comes from the WhatsTraining addon's data (MIT License, by Sveng); thank you.
 - `/bgear find` opens the window too.
 - Players you inspected are forgotten when you log in, so the pickers only list this session's. Specs you picked for them are kept.
 - Changed: the inspect window's icon now opens the BetterGearing window instead of switching tooltips and recipe arrows to that player. For that, use `/bgear view target`, or pick them in the profession window's "Arrows for:" list (players you opened the window for are listed there).

@@ -38,7 +38,17 @@ Each character appears in the list after it has logged in once with BetterGearin
 
 Inspect a player and click the small **BetterGearing icon** in the inspect window's title bar, next to the close button. The BetterGearing window opens beside it, listing your recipes that would be upgrades for them, best first, with how much better each is, or the level they need for it. Hover an entry to see the item, and shift-click it to link it in chat ("I can make you this!"). Their spec is shown at the top: click it to pick another, and your choice is remembered for that player.
 
-BetterGearing learns your recipes when you open a profession window, so open each of your professions once first.
+BetterGearing learns your recipes when you open a profession window, so open each of your professions once first, on each of your crafters.
+
+### Recipes you don't have
+
+Click **Showing:** under the name to choose which recipes are listed:
+
+- **Your recipes**: what this character can make.
+- **Your characters' recipes**: what any of your characters can make, with who can make each. Inspect a plate wearer on your tailor and see what your blacksmith alt could make for them.
+- **All professions**: every gear recipe in the game, whether or not you know it, with the skill needed and where it is learned (trainer, vendor, drop, quest). Recipes one of your characters already knows are marked in green.
+
+The full recipe list comes from the **WhatsTraining** addon's data (MIT License, by Sveng), included with BetterGearing; WhatsTraining itself is not needed.
 
 To browse your whole recipe list with their upgrades marked, target them and type `/bgear view target` (add their spec if the addon guessed wrong, for example `/bgear view target holy`), then open your profession window: the arrows show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name. Players you inspected stay in the **Arrows for:** list, so you can switch back to them later without inspecting again.
 
