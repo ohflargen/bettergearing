@@ -14,11 +14,13 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
 - **Previews for other characters**: while crafting or shopping for an alt, `/bgear view <name>` adds that character's verdict to tooltips, compared with the gear they wore when last logged in. Each character is remembered once it has logged in with BetterGearing enabled. While a preview is on, the recipe list's arrows are for that character too.
 - **Character picker in the profession window**: the "Arrows for:" line above the recipe search box is clickable. Pick yourself, any of your saved characters, or the last player you inspected, and the recipe arrows switch to them (for example, see what your leatherworker can make for your druid).
 - **Crafting for other players**: `/bgear view target` inspects your target and makes them the preview: tooltips and your recipe list then show which of your recipes would be upgrades for them, and the "Arrows for:" picker above the recipe search box shows whose upgrades the arrows are for. Their spec is read from their talents; if it can't be, or they play another spec, set it with `/bgear view target <spec>` (for example `holy`). `/bgear view off` goes back to your own upgrades.
-- **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player), or type `/bgear find`. It opens beside that window and lists upgrades, wearable now or within 5 levels, in two views picked with the icons at its top right:
+- **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player), or type `/bgear find`. It opens beside that window and lists upgrades, wearable now or within 5 levels, in four views picked with the icons at its top right:
   - **Crafted gear**: recipes that would be upgrades, grouped by profession, best first, with the gain or the level they need. "Showing:" picks which recipes: this character's, all your characters' (with who can make each), or all professions (every gear recipe, with the skill needed and where it is learned, and who of yours already knows it). Recipes are learned each time a character opens a profession window and are saved account-wide, so log in on each crafter and open each profession once.
+  - **Enchants**: enchants that would beat the one already on each piece of gear they wear, grouped by slot, showing what is on it now. The enchant's description and the current enchant on the item are read as stats and scored with the same weights; extra weapon damage per hit counts as DPS for that weapon's speed. Enchants with effects that aren't stats (Crusader, run speed) aren't scored.
+  - **Consumables**: food and elixirs whose buff suits their spec, best first, usable now or within 5 levels, with the buff each gives. The buff is read from the item's "Use:" text. Health and mana buffs count as the stamina or intellect that would give them; healing and mana potions aren't buffs and aren't listed.
   - **Dungeon drops**: boss drops, trash drops and dungeon quest rewards, grouped by dungeon from lowest to highest. Dungeons still too high for them start folded; click a dungeon to fold or unfold it. The data comes from the DungeonJournal (ForeverDungeonJournal) addon, which must be installed; BetterGearing reads it in game and ships none of it.
 
-  Click "Upgrades for" at the top to switch to any of your characters or the last player you inspected, or to pick an inspected player's spec (remembered per player). Hover a row for the item, shift-click to link it in chat.
+  Click "Upgrades for" at the top to switch to any of your characters or the last player you inspected, or to pick an inspected player's spec (remembered per player). Hover a row for the item, shift-click to link it in chat. Crafted gear, Enchants and Consumables all follow "Showing:" (this character's recipes, your characters', or all), so open your Enchanting, Cooking and Alchemy windows once on each character too.
 - **Upgrade percentages** are measured against everything you wear, not just the item being replaced, so a small gain over a starter item is not shown as +200%.
 
 ## How scoring works
@@ -30,7 +32,7 @@ The tooltip turns that into a verdict:
 - **upgrade +X / worse -X**: the item's score minus the score of what it would replace. For rings, trinkets and one-handers that can go in two slots, it is compared against whichever slot gains the most.
 - **The percentage**: that difference against the total score of all your worn gear, so a small gain over a nearly worthless starter item is not shown as +200%.
 - **about the same**: less than 0.1 worse and not enough better to count (more than 0.1, and more than 1% of what it replaces).
-- **equipped (score X)**: you are already wearing this item (another copy counts too); X is its own score.
+- **equipped**: you are already wearing this item (another copy counts too).
 
 Scores are relative numbers with no fixed scale, and only mean something within one profile: the same item scores differently for a tank and a damage dealer. Weights can be changed in the tuning window (`/bgear`) and are saved account-wide.
 
@@ -74,10 +76,19 @@ The CurseForge project description is not uploaded by the packager. Its text liv
 
 ## Recipe data
 
-`RecipeData.lua` (every gear recipe, for the "All professions" list) is generated from the [WhatsTraining](https://www.curseforge.com/projects/324944) addon's Forever recipe lists, by Sveng, used under the MIT License (included in the file). When WhatsTraining adds recipes, regenerate it from this folder with WhatsTraining installed next to it:
+`RecipeData.lua` (every gear, food and elixir recipe and every enchant, for the "All professions" lists) is generated from the [WhatsTraining](https://www.curseforge.com/projects/324944) addon's Forever recipe lists, by Sveng, used under the MIT License (included in the file). When WhatsTraining adds recipes, regenerate it from this folder with WhatsTraining installed next to it:
 
 ```
 python3 tools/gen_recipes.py ../WhatsTraining RecipeData.lua
+```
+
+## Tests
+
+Offline tests for the enchant, food and elixir scoring run with LuaJIT (Lua 5.1, as in the game) from this folder, using stand-ins for the WoW API (`tools/wow_stubs.lua`):
+
+```
+luajit tools/test_effects.lua
+luajit tools/test_enchants.lua
 ```
 
 ## Commands
@@ -92,7 +103,7 @@ python3 tools/gen_recipes.py ../WhatsTraining RecipeData.lua
 | `/bgear view target [spec]` | Inspect your target and judge items for them, against the gear they wear now. Give a spec if their talents can't be read |
 | `/bgear view <class> [spec]` | Also show item scores for any spec, such as `mage arcane` |
 | `/bgear view off` | Stop previewing |
-| `/bgear find` | Open or close the BetterGearing window (crafted gear and dungeon drops) |
+| `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops) |
 | `/bgear set <stat> <value>` | Change one weight on the active profile |
 | `/bgear reset` | Reset the active profile to default weights |
 | `/bgear debug [item link]` | List the stats read from an item |
@@ -100,6 +111,6 @@ python3 tools/gen_recipes.py ../WhatsTraining RecipeData.lua
 ## Limitations
 
 - English client only: stats are read from tooltip text.
-- Trinkets, "Use:" effects and "Chance on hit" effects are not scored.
+- Trinkets, "Use:" effects and "Chance on hit" effects on gear are not scored, nor are enchants and buffs whose effect isn't a stat.
 - Hit keeps its full value past the cap; lower the weight by hand once capped.
 - Default weights are starting estimates based on published leveling stat priorities, not simulations.

@@ -210,6 +210,99 @@ local function ParseEquip(text, stats)
     return false
 end
 
+--[[ Effects described in words: enchant spells ("Permanently enchant bracers to increase Stamina
+    by 3."), enchants on items ("+3 Stamina", "Agility +3"), and food and elixir "Use:" text ("...
+    become well fed and gain 6 Stamina and Spirit for 15 min.", "Increases agility by 4 for 1 hour.").
+    BG:ParseEffectText(text) -> stats table, or nil when nothing in it is scored.
+    Health and mana count as the stamina (10 health) and intellect (15 mana) that would give them.
+    Extra weapon damage per hit is returned as "weapondamage"; the caller turns it into DPS. ]]
+local EFFECT_STATS = {
+    strength = { "str" }, agility = { "agi" }, stamina = { "sta" }, intellect = { "int" }, spirit = { "spi" },
+    ["all stats"] = { "str", "agi", "sta", "int", "spi" }, ["all attributes"] = { "str", "agi", "sta", "int", "spi" },
+    armor = { "armor" }, ["armor value"] = { "armor" },
+    ["attack power"] = { "ap" }, ["melee attack power"] = { "ap" }, ["ranged attack power"] = { "rap" },
+    defense = { "defense" }, ["defense skill"] = { "defense" },
+    ["spell power"] = { "heal", "spdmg" }, ["spell damage and healing"] = { "heal", "spdmg" },
+    ["damage and healing done by magical spells and effects"] = { "heal", "spdmg" },
+    ["healing and spell damage"] = { "heal", "spdmg" }, ["spell damage"] = { "spdmg" },
+    ["damage done by spells"] = { "spdmg" }, ["healing"] = { "heal" }, ["healing spells"] = { "heal" },
+    ["healing done by spells"] = { "heal" },
+    ["block value"] = { "blockvalue" },
+    ["mana every 5 seconds"] = { "mp5" }, ["mana per 5 sec"] = { "mp5" }, ["mana every 5 sec"] = { "mp5" },
+    ["mana regeneration"] = { "mp5" },
+    ["health every 5 seconds"] = { "hp5" }, ["health per 5 sec"] = { "hp5" }, ["health every 5 sec"] = { "hp5" },
+    health = { "sta", scale = 0.1 }, ["maximum health"] = { "sta", scale = 0.1 },
+    mana = { "int", scale = 1 / 15 }, ["maximum mana"] = { "int", scale = 1 / 15 },
+}
+
+local function AddWords(stats, words, value)
+    words = strtrim(words):gsub("^your ", ""):gsub("^the player's ", ""):gsub("^the ", ""):gsub("^your ", "")
+    local found = false
+    -- "Stamina and Spirit", "Strength, Agility and Stamina"
+    for word in (words:gsub(",? and ", ",")):gmatch("[^,]+") do
+        local targets = EFFECT_STATS[strtrim(word)]
+        if targets then
+            for _, stat in ipairs(targets) do
+                Add(stats, stat, value * (targets.scale or 1))
+            end
+            found = true
+        end
+    end
+    return found
+end
+
+function BG:ParseEffectText(text)
+    if not text or text == "" then
+        return nil
+    end
+    local stats, found = {}, false
+    local lower = text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(",(%d)", "%1"):gsub("\n", " ")
+    lower = strtrim(lower):gsub("%.$", "")
+    for sentence in (lower .. ". "):gmatch("(.-)%.%s") do
+        sentence = strtrim(sentence):gsub("^use: ", ""):gsub("^equip: ", "")
+        sentence = sentence:gsub(" for %d+ [%a ]+$", ""):gsub(" for 1 hour$", "")
+        local value, words
+        -- "...to do 2 additional points of damage", "+2 weapon damage"
+        value = sentence:match("(%d+) additional points? of damage") or sentence:match("^%+(%d+) weapon damage$")
+            or sentence:match("^%+(%d+) damage$")
+        if value then
+            Add(stats, "weapondamage", tonumber(value))
+            found = true
+        else
+            -- "increase stamina by 3", "increases your agility by 4", "improves ... by up to 30"
+            words, value = sentence:match("increases? (.-) by up to ([%d%.]+)")
+            if not words then
+                words, value = sentence:match("increases? (.-) by ([%d%.]+)")
+            end
+            if not words then
+                words, value = sentence:match("improves? (.-) by ([%d%.]+)")
+            end
+            if words and AddWords(stats, words, tonumber(value)) then
+                found = true
+            else
+                -- "gain 6 stamina and spirit", "give +5 health", "+3 agility", "agility +3"
+                value, words = sentence:match("gains? %+?([%d%.]+) (.+)$")
+                if not value then
+                    value, words = sentence:match("gives? %+?([%d%.]+) additional (.+)$")
+                end
+                if not value then
+                    value, words = sentence:match("gives? %+?([%d%.]+) (.+)$")
+                end
+                if not value then
+                    value, words = sentence:match("^%+([%d%.]+) (.+)$")
+                end
+                if not value then
+                    words, value = sentence:match("^(.-) %+([%d%.]+)$")
+                end
+                if value and AddWords(stats, words, tonumber(value)) then
+                    found = true
+                end
+            end
+        end
+    end
+    return found and stats or nil
+end
+
 -- Weapon skills each class can learn (item subclass id -> classes). Era rules plus Forever's
 -- additions (rogue one-handed axes, shaman two-handed axes and maces), as listed by WhatsTraining.
 local function Classes(list)
@@ -285,6 +378,27 @@ local RANGED_LOC = {
     INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
 }
 
+-- The "Use:" text of an item (food, elixirs), "" when it has none, nil while not loaded yet.
+local useTexts = {}
+function BG:ItemUseText(link)
+    if useTexts[link] then
+        return useTexts[link]
+    end
+    local lines = ReadLines(link)
+    if not lines or #lines == 0 then
+        return nil
+    end
+    local parts = {}
+    for _, line in ipairs(lines) do
+        local text = strtrim(line.text or "")
+        if text:lower():find("^use: ") then
+            parts[#parts + 1] = text
+        end
+    end
+    useTexts[link] = table.concat(parts, " ")
+    return useTexts[link]
+end
+
 --[[ Public: BG:GetItem(link)
     Returns nil while the item is not cached by the client yet, otherwise:
     { link, name, equipLoc, minLevel, stats = {..}, unusable = bool, unparsed = {..} }
@@ -326,6 +440,10 @@ function BG:GetItem(link)
     for index, line in ipairs(lines) do
         local text = (line.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(",", "")
         local lower = strtrim(text):lower()
+        local speed = tostring(line.rightText or ""):lower():match("^speed ([%d%.]+)")
+        if speed then
+            info.speed = tonumber(speed)        -- weapon swing time, for weapon damage enchants
+        end
 
         -- Red text = the character cannot use this (class, proficiency, profession...).
         -- Level and durability are handled separately.
@@ -359,12 +477,15 @@ function BG:GetItem(link)
         elseif lower:find("^set: ") or lower:find("^use: ") or lower:find("^chance on hit: ") or lower:find("^%(%d+%) set") then
             -- not scored
         elseif line.enchant then
-            -- Enchants are skipped so an enchanted equipped item is compared fairly
-            -- against an unenchanted drop.
+            -- Enchants are not scored with the item, so an enchanted equipped item is compared
+            -- fairly against an unenchanted drop. Their text is kept for the enchants list.
+            info.enchantText = info.enchantText and (info.enchantText .. ", " .. text) or text
         elseif line.green and lower:find("^%+") then
             -- Green "+N Stat" is either one of the item's own bonus stats (spell power...)
-            -- or an enchant; anything not recognised as the former is skipped.
-            ParseGreen(lower, stats)
+            -- or an enchant; anything not recognised as the former is kept as the enchant.
+            if not ParseGreen(lower, stats) then
+                info.enchantText = info.enchantText and (info.enchantText .. ", " .. text) or text
+            end
         elseif not ParseLine(lower, stats) then
             -- Random-suffix items: "+12 Arcane Spell Damage".
             local value, school = lower:match("^%+?([%d%.]+) (%a+) spell damage$")

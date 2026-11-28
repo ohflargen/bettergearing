@@ -52,13 +52,22 @@ The full recipe list comes from the **WhatsTraining** addon's data (MIT License,
 
 To browse your whole recipe list with their upgrades marked, target them and type `/bgear view target` (add their spec if the addon guessed wrong, for example `/bgear view target holy`), then open your profession window: the arrows show their upgrades, judged against the gear they are wearing right now, and "Arrows for:" shows their name. Players you inspected stay in the **Arrows for:** list, so you can switch back to them later without inspecting again.
 
+## Enchants, food and elixirs
+
+Two more views, from the icons at the window's top right:
+
+- **Enchants** (enchanting icon): enchants that would beat what is already on each piece of their gear, by slot, showing the current enchant and how much better each one is. Perfect for "I can put +5 Stamina on those bracers".
+- **Consumables** (food icon): food and elixirs whose buffs suit their spec, best first, with the buff each gives.
+
+Both follow **Showing:** like crafted gear, so you can see what you can make, what your characters can make, or everything there is.
+
 ## Finding dungeon upgrades
 
-The same window has a second view: click the **skull icon** at its top right (the hammer goes back to crafted gear). With the **DungeonJournal** addon installed, it lists every dungeon boss drop, trash drop and dungeon quest reward that would be an upgrade, grouped by dungeon from lowest to highest. Dungeons still too high to run start folded, so you see what you can do now; click one to look ahead.
+The last view: click the **skull icon** at the window's top right (the hammer goes back to crafted gear). With the **DungeonJournal** addon installed, it lists every dungeon boss drop, trash drop and dungeon quest reward that would be an upgrade, grouped by dungeon from lowest to highest. Dungeons still too high to run start folded, so you see what you can do now; click one to look ahead.
 
 For yourself, click the BetterGearing icon on your character window (or type `/bgear find`). Click the name at the top to switch to any of your characters.
 
-The two views are kept apart on purpose: show someone what you can craft for them, and plan your own dungeon runs separately.
+The views are kept apart on purpose: show someone what you can craft or enchant for them, and plan your own dungeon runs separately.
 
 ## Supported specs
 
@@ -76,13 +85,13 @@ Every class and talent tree has a profile. Protection warriors get separate tank
 | `/bgear view target [spec]` | Inspect your target and judge items for them |
 | `/bgear view <class> [spec]` | Show item scores for any spec |
 | `/bgear view off` | Go back to judging items for yourself |
-| `/bgear find` | Open or close the BetterGearing window (crafted gear and dungeon drops) |
+| `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops) |
 
 ## Notes
 
 - Bagnon is optional, and needed only for bag arrows. DungeonJournal is optional, and needed only for the dungeon drops window. Disable Pawn to avoid two sets of arrows.
 - English client only: stats are read from tooltip text.
-- Trinkets and "Use:" / "Chance on hit" effects are not scored.
+- Trinkets and "Use:" / "Chance on hit" effects on gear are not scored, nor are enchants and buffs whose effect isn't a stat (Crusader, run speed).
 - Default weights are starting estimates based on leveling stat priorities; tune them to taste with `/bgear`.
 
 Source and issues: [GitHub](https://github.com/ohflargen/bettergearing)

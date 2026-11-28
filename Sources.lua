@@ -116,11 +116,14 @@ function BG:DungeonInfo(name)
     return all and all.dungeons[name]
 end
 
---[[ BG:ScanItems(candidates, who, profiles, onUpdate)
-    Checks each candidate { id, link (optional) , ... } for that character, a batch per frame, and
-    asks the server for items it has not seen yet. onUpdate(results, done, checked, total) is called
-    as it goes and when done. Each result is a BestUpgrade entry plus { id, link, candidate }.
-    Starting a new scan stops the last one. ]]
+--[[ BG:ScanItems(candidates, who, profiles, onUpdate[, evaluate])
+    Checks each candidate for that character, a batch per frame, and tries again later for those
+    whose data has not arrived yet. onUpdate(results, done, checked, total) is called as it goes and
+    when done. Starting a new scan stops the last one.
+    Without evaluate, candidates are items { id, link (optional), ... } judged as gear: each result
+    is a BestUpgrade entry plus { id, link, candidate }. With evaluate(candidate, who, profiles),
+    which returns "pending", nil or an entry (BG:EvaluateEnchant...), results are those entries
+    plus { candidate }. ]]
 local job
 
 function BG:StopScan()
@@ -128,7 +131,7 @@ function BG:StopScan()
 end
 BG.StopDungeonScan = BG.StopScan
 
-function BG:ScanItems(candidates, who, profiles, onUpdate)
+function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
     local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
     local this = { queue = candidates, index = 1, waiting = {}, rounds = 0, results = {}, checked = 0 }
@@ -142,16 +145,24 @@ function BG:ScanItems(candidates, who, profiles, onUpdate)
         local last = math.min(this.index + BATCH - 1, #this.queue)
         for i = this.index, last do
             local candidate = this.queue[i]
-            local link = candidate.link or ("item:" .. candidate.id)
-            local best = self:BestUpgrade(link, who, profiles, LOOKAHEAD_LEVELS)
+            local link, best
+            if evaluate then
+                best = evaluate(candidate, who, profiles)
+            else
+                link = candidate.link or ("item:" .. candidate.id)
+                best = self:BestUpgrade(link, who, profiles, LOOKAHEAD_LEVELS)
+            end
             if best == "pending" then
                 this.waiting[#this.waiting + 1] = candidate
-                if RequestLoad and candidate.id then
+                if not evaluate and RequestLoad and candidate.id then
                     pcall(RequestLoad, candidate.id)
                 end
             else
                 this.checked = this.checked + 1
-                if best then
+                if best and evaluate then
+                    best.candidate = candidate
+                    this.results[#this.results + 1] = best
+                elseif best then
                     if not candidate.link then
                         local _, loaded = GetInfo(candidate.id)
                         link = loaded or link

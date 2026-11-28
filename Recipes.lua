@@ -98,10 +98,11 @@ local function Scan()
     if not profession or not ok or type(ids) ~= "table" or #ids == 0 then
         return
     end
-    local gear, missing = {}, false
+    local gear, learned, missing = {}, {}, false
     for _, recipeID in ipairs(ids) do
         local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
         if okInfo and info and info.learned ~= false then
+            learned[recipeID] = true
             local link = BG:RecipeOutputLink(recipeID)
             if link and IsGear(link) then
                 gear[recipeID] = link
@@ -115,10 +116,81 @@ local function Scan()
     saved[key] = saved[key] or {}
     local before = saved[key][profession]
     saved[key][profession] = gear
-    if not before then
+    -- Every learned recipe, by recipe (spell) ID: enchants, food and elixirs are matched by it.
+    BetterGearingDB.known = BetterGearingDB.known or {}
+    BetterGearingDB.known[key] = BetterGearingDB.known[key] or {}
+    local knewBefore = BetterGearingDB.known[key][profession]
+    BetterGearingDB.known[key][profession] = learned
+    if not before or not knewBefore then
         BG:Changed()   -- first scan of this profession: let an open window pick it up
     end
     return missing
+end
+
+--[[ Who of your characters knows a recipe: returns mine (this character), crafters (other
+    characters' names). ]]
+local function KnownBy(profession, recipeID)
+    local mine, crafters = false, {}
+    local here = BG:CharKey()
+    for key, professions in pairs(BetterGearingDB and BetterGearingDB.known or {}) do
+        local learned = professions[profession]
+        if learned and learned[recipeID] then
+            if key == here then
+                mine = true
+            else
+                local snap = BetterGearingDB.chars[key]
+                table.insert(crafters, snap and snap.name or key:match("^[^-]+") or key)
+            end
+        end
+    end
+    return mine, crafters
+end
+
+local function SourceWords(codes)
+    local words = {}
+    for code in tostring(codes or ""):gmatch(".") do
+        words[#words + 1] = SOURCE_WORDS[code]
+    end
+    return #words > 0 and table.concat(words, ", ") or nil
+end
+
+-- Does this recipe belong in the list for scope ("mine" / "chars" / "all")?
+local function InScope(scope, mine, crafters)
+    return scope == "all" or mine or (scope == "chars" and #crafters > 0)
+end
+
+--[[ BG:EnchantCandidates(scope) -> list of { spell, skill, sources, mine, crafters, profession }
+    Enchants (from RecipeData.lua) for BG:ScanItems with BG:EvaluateEnchant. ]]
+function BG:EnchantCandidates(scope)
+    local list = {}
+    for _, recipe in ipairs(self.ENCHANT_DATA or {}) do
+        local mine, crafters = KnownBy("Enchanting", recipe[1])
+        if InScope(scope, mine, crafters) then
+            list[#list + 1] = {
+                spell = recipe[1], skill = recipe[2], sources = SourceWords(recipe[3]),
+                mine = mine, crafters = crafters, profession = "Enchanting",
+            }
+        end
+    end
+    return list
+end
+
+--[[ BG:ConsumableCandidates(scope) -> list of { id, spell, skill, sources, mine, crafters, profession }
+    Food (Cooking) and elixirs (Alchemy) for BG:ScanItems with BG:EvaluateConsumable. ]]
+function BG:ConsumableCandidates(scope)
+    local list = {}
+    for _, profession in ipairs({ "Cooking", "Alchemy" }) do
+        for _, recipe in ipairs(self.RECIPE_DATA and self.RECIPE_DATA[profession] or {}) do
+            local mine, crafters = KnownBy(profession, recipe[1])
+            if InScope(scope, mine, crafters) then
+                list[#list + 1] = {
+                    id = recipe[3], spell = recipe[1], skill = recipe[2], sources = SourceWords(recipe[4]),
+                    mine = mine, crafters = crafters, profession = profession,
+                }
+            end
+        end
+    end
+    return list
 end
 
 -- Has this character saved any craftable gear yet? (any of your characters with anyone = true)

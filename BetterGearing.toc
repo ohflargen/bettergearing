@@ -20,6 +20,7 @@ Bags.lua
 Quest.lua
 RecipeData.lua
 Recipes.lua
+Enchants.lua
 Sources.lua
 Finder.lua
 Crafting.lua

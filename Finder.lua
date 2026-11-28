@@ -2,6 +2,8 @@
 -- inspect, it lists upgrades in two views, switched with the icons at its top right:
 --   crafted  : gear that can be crafted (Recipes.lua), grouped by profession: your recipes, all your
 --              characters' recipes, or every recipe there is ("Showing:" picks which)
+--   enchants : enchants that beat the one on the item worn in that slot (Enchants.lua), by slot
+--   consumables: food and elixirs whose buff suits their spec (Enchants.lua), food then elixirs
 --   dungeons : dungeon drops and dungeon quest rewards from DungeonJournal (Sources.lua), grouped by
 --              dungeon, lowest first; dungeons still too high for them start folded
 -- Opened by the small icon in the character and inspect windows' title bars (Inspect.lua), or /bgear find.
@@ -19,6 +21,22 @@ local MODES = {
         tipTitle = "Crafted gear",
         tip = "Recipes that would be upgrades: yours, your characters', or every profession's.",
     },
+    enchants = {
+        title = "BetterGearing - Enchants",
+        icon = "Interface\\Icons\\Trade_Engraving",
+        tipTitle = "Enchants",
+        tip = "Enchants that would beat what is on their gear now, by slot.",
+        noun = { "slot", "slots" },
+        none = "No enchants would improve %s's gear right now.",
+    },
+    consumables = {
+        title = "BetterGearing - Consumables",
+        icon = "Interface\\Icons\\INV_Misc_Food_15",
+        tipTitle = "Food and elixirs",
+        tip = "Food and elixirs whose buffs suit their spec, best first.",
+        noun = { "kind", "kinds" },
+        none = "No food or elixirs suit %s right now.",
+    },
     dungeons = {
         title = "BetterGearing - Dungeon Drops",
         icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
@@ -27,7 +45,12 @@ local MODES = {
         hint = "Boss drops, trash drops and quest rewards, wearable now or within 5 levels. From DungeonJournal.",
     },
 }
-local MODE_ORDER = { "craft", "dungeons" }
+local MODE_ORDER = { "craft", "enchants", "consumables", "dungeons" }
+
+-- Enchant groups in the order of the character window's slots.
+local SLOT_ORDER = { Head = 1, Shoulder = 2, Back = 3, Chest = 4, Wrist = 5, Hands = 6, Legs = 7, Feet = 8,
+    Weapon = 9, ["Two-Hand Weapon"] = 10, Shield = 11 }
+local KIND_ICONS = { Food = "Interface\\Icons\\INV_Misc_Food_15", Elixirs = "Interface\\Icons\\INV_Potion_01" }
 
 local SCOPES = {
     { key = "mine", label = "Your recipes", tip = "Recipes this character knows." },
@@ -63,7 +86,8 @@ local Render, Start
 local KIND_PREFIX = { quest = "Quest: ", shared = "Rare drop: ", trash = "" }
 
 local function Mode()
-    return BetterGearingDB and BetterGearingDB.finderMode == "dungeons" and "dungeons" or "craft"
+    local mode = BetterGearingDB and BetterGearingDB.finderMode
+    return MODES[mode] and mode or "craft"
 end
 
 local function Scope()
@@ -157,8 +181,14 @@ end
 -- belongs to each of them.
 local function GroupsOf(entry)
     local candidate = entry.candidate or {}
-    if Mode() == "craft" then
+    local mode = Mode()
+    if mode == "craft" then
         return { { name = candidate.profession or "?", from = CraftSourceText(candidate) } }
+    elseif mode == "enchants" then
+        local now = entry.currentText and ("now: " .. entry.currentText) or "not enchanted"
+        return { { name = entry.slotLabel, from = CraftSourceText(candidate), suffix = " |cff999999(" .. now .. ")|r" } }
+    elseif mode == "consumables" then
+        return { { name = candidate.profession == "Cooking" and "Food" or "Elixirs", from = CraftSourceText(candidate) } }
     end
     local perDungeon, order = {}, {}
     for _, source in ipairs(candidate.sources or {}) do
@@ -176,15 +206,26 @@ local function GroupsOf(entry)
 end
 
 local function GroupInfo(name)
-    if Mode() == "craft" then
+    local mode = Mode()
+    if mode == "craft" then
         return { icon = PROFESSION_ICONS[name] }
+    elseif mode == "enchants" then
+        return { icon = MODES.enchants.icon }
+    elseif mode == "consumables" then
+        return { icon = KIND_ICONS[name] }
     end
     return BG:DungeonInfo(name) or {}
 end
 
--- Dungeons lowest first; professions this character has first, then by name.
+-- Dungeons lowest first; enchants by slot; food before elixirs; professions this character has
+-- first, then by name.
 local function GroupBefore(a, b)
-    if Mode() == "craft" then
+    local mode = Mode()
+    if mode == "enchants" then
+        return (SLOT_ORDER[a.name] or 99) < (SLOT_ORDER[b.name] or 99)
+    elseif mode == "consumables" then
+        return a.name == "Food" and b.name ~= "Food"
+    elseif mode == "craft" then
         if a.mine ~= b.mine then
             return a.mine
         end
@@ -204,11 +245,12 @@ local function BuildLines()
         for _, membership in ipairs(GroupsOf(entry)) do
             local group = byName[membership.name]
             if not group then
-                group = { name = membership.name, info = GroupInfo(membership.name), items = {}, mine = false }
+                group = { name = membership.name, info = GroupInfo(membership.name), items = {}, mine = false,
+                    suffix = membership.suffix }
                 byName[membership.name] = group
                 groups[#groups + 1] = group
             end
-            group.items[#group.items + 1] = { entry = entry, from = membership.from }
+            group.items[#group.items + 1] = { entry = entry, from = membership.from, effect = entry.effect }
             if entry.candidate and entry.candidate.mine then
                 group.mine = true
             end
@@ -268,27 +310,36 @@ local function MessageAndStatus(groups)
     if not who then
         return "No profile for this character's spec yet.", ""
     end
-    local craft = Mode() == "craft"
+    local mode = Mode()
+    local craft = mode == "craft"
     if craft and Scope() == "mine" and not BG:HasCraftableGear() then
         return "No gear recipes saved for this character yet. Open each of your profession windows once so BetterGearing can learn them.", ""
     end
     if craft and Scope() == "chars" and not BG:HasCraftableGear(true) then
         return "No recipes saved yet. Log in on each of your crafters and open their profession windows once.", ""
     end
-    if not craft and not BG:HasDungeonData() then
+    if mode == "dungeons" and not BG:HasDungeonData() then
         return "Dungeon drops come from the DungeonJournal addon (ForeverDungeonJournal). Install and enable it to use this view.", ""
     end
+    local noun = MODES[mode].noun or (craft and { "profession", "professions" } or { "dungeon", "dungeons" })
     local status = ""
     if scanning then
-        status = string.format("Checking items: %d of %d...", checked, total)
+        status = string.format("Checking: %d of %d...", checked, total)
     elseif #results > 0 then
-        status = string.format("%d upgrades in %d %s.", #results, groups,
-            craft and (groups == 1 and "profession" or "professions") or (groups == 1 and "dungeon" or "dungeons"))
-        status = status .. " Shift-click an item to link it."
+        status = string.format("%d %s in %d %s.", #results, #results == 1 and "upgrade" or "upgrades", groups,
+            groups == 1 and noun[1] or noun[2])
+        status = status .. " Shift-click to link."
     end
     if #results == 0 then
         if scanning then
-            return "Checking items...", status
+            return "Checking...", status
+        end
+        if MODES[mode].none then
+            local message = string.format(MODES[mode].none, name)
+            if Scope() ~= "all" then
+                message = message .. " Pick \"All professions\" under Showing to include recipes you don't know."
+            end
+            return message, status
         end
         if craft then
             return "None of these recipes are upgrades for " .. name .. " right now.", status
@@ -296,6 +347,21 @@ local function MessageAndStatus(groups)
         return "No dungeon drops or quest rewards are upgrades for " .. name .. " right now.", status
     end
     return nil, status
+end
+
+-- Name, icon and color code for a result row: an item, or an enchant (a spell).
+local function RowLook(entry)
+    if entry.spell then
+        return entry.name or "?", BG:SpellIcon(entry.spell), "|cff1eff00", ""
+    end
+    local name, quality, equipLoc, icon = ItemInfo(entry.link)
+    local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    local slot = Mode() ~= "consumables" and equipLoc and _G[equipLoc] or ""
+    return name or "?", icon, color and color.hex or "|cffffffff", slot
+end
+
+local function RowLink(entry)
+    return entry.spell and BG:SpellLink(entry.spell) or entry.link
 end
 
 function Render()
@@ -313,21 +379,18 @@ function Render()
             row:Hide()
         elseif line.entry then
             local entry = line.entry
-            local name, quality, equipLoc, icon = ItemInfo(entry.link)
-            local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+            local name, icon, color, slot = RowLook(entry)
             row.band:Hide()
             row.icon:SetTexture(icon)
             row.icon:SetAlpha(entry.level and 0.5 or 1)
             row.icon:SetPoint("LEFT", 14, 0)
             row.name:SetFontObject("GameFontHighlightSmall")
-            row.name:SetText((color and color.hex or "|cffffffff") .. (name or "?") .. "|r")
+            row.name:SetText(color .. name .. "|r")
             local parts = {}
-            local slot = equipLoc and _G[equipLoc] or ""
-            if slot ~= "" then
-                parts[#parts + 1] = slot
-            end
-            if line.from and line.from ~= "" then
-                parts[#parts + 1] = line.from
+            for _, part in ipairs({ slot, line.effect, line.from }) do
+                if part and part ~= "" then
+                    parts[#parts + 1] = part
+                end
             end
             row.detail:SetText(table.concat(parts, " - "))
             row.gain:SetText(BG:FormatGain(entry, who))
@@ -339,7 +402,8 @@ function Render()
             row.icon:SetAlpha(1)
             row.icon:SetPoint("LEFT", 2, 0)
             row.name:SetFontObject("GameFontNormal")
-            row.name:SetText((IsFolded(group) and "+ " or "- ") .. group.name .. LevelRangeText(group.info))
+            row.name:SetText((IsFolded(group) and "+ " or "- ") .. group.name .. LevelRangeText(group.info)
+                .. (group.suffix or ""))
             row.detail:SetText("")
             local count = #group.items
             row.gain:SetText(count .. (count == 1 and " upgrade" or " upgrades"))
@@ -406,9 +470,9 @@ function Start(keepScroll)
     end
     local mode = Mode()
     window.title:SetText(MODES[mode].title)
-    FitText(window.target, "Upgrades for " .. (label or "?"), WIDTH - 110)
+    FitText(window.target, "Upgrades for " .. (label or "?"), WIDTH - 50 - #MODE_ORDER * 30)
     UpdateModeButtons()
-    if mode == "craft" then
+    if mode ~= "dungeons" then
         window.hint:Hide()
         FitText(window.scope, "Showing: " .. ScopeLabel(), WIDTH - 40)
         window.scope:Show()
@@ -429,6 +493,12 @@ function Start(keepScroll)
     if who then
         if mode == "craft" then
             BG:ScanItems(BG:CraftCandidates(Scope()), who, profiles, OnScan)
+        elseif mode == "enchants" then
+            BG:ScanItems(BG:EnchantCandidates(Scope()), who, profiles, OnScan,
+                function(candidate, w, p) return BG:EvaluateEnchant(candidate, w, p) end)
+        elseif mode == "consumables" then
+            BG:ScanItems(BG:ConsumableCandidates(Scope()), who, profiles, OnScan,
+                function(candidate, w, p) return BG:EvaluateConsumable(candidate, w, p) end)
         else
             BG:ScanDungeons(who, profiles, OnScan)
         end
@@ -566,7 +636,9 @@ local function CreateRow(index)
             return
         end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if line.entry then
+        if line.entry and line.entry.spell then
+            GameTooltip:SetSpellByID(line.entry.spell)
+        elseif line.entry then
             GameTooltip:SetHyperlink(line.entry.link)
         else
             GameTooltip:AddLine(line.group.name)
@@ -584,8 +656,9 @@ local function CreateRow(index)
             return
         end
         if line.entry then
-            if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
-                HandleModifiedItemClick(line.entry.link)
+            local link = RowLink(line.entry)
+            if link and IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
+                HandleModifiedItemClick(link)
             end
         else
             collapsed[line.group.name] = not IsFolded(line.group)

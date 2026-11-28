@@ -1,5 +1,12 @@
 # BetterGearing
 
+## Unreleased
+
+- **Enchants view** in the BetterGearing window (enchanting icon at its top right): enchants that would beat the one already on each piece of gear they wear, by slot, with what is on it now and how much better each one is. Weapon damage enchants are counted as DPS for that weapon's speed.
+- **Consumables view** (food icon): food and elixirs whose buffs suit their spec, best first, usable now or within 5 levels, with the buff each gives.
+- Both follow "Showing:": recipes this character knows, any of your characters knows, or all of them, with the skill needed and where to learn it. Open your Enchanting, Cooking and Alchemy windows once on each character so BetterGearing knows their recipes.
+- Tooltips say just "equipped" for items you wear, without their score.
+
 ## v0.5.0
 
 - **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player). Switch with the "Upgrades for" line at the top to any of your characters or the last player you inspected. Two views, picked with the icons at its top right:
