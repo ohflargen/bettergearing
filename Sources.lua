@@ -122,8 +122,8 @@ end
     when done. Starting a new scan stops the last one.
     Without evaluate, candidates are items { id, link (optional), ... } judged as gear: each result
     is a BestUpgrade entry plus { id, link, candidate }. With evaluate(candidate, who, profiles),
-    which returns "pending", nil or an entry (BG:EvaluateEnchant...), results are those entries
-    plus { candidate }. ]]
+    which returns "pending", nil, an entry (BG:EvaluateEnchant...) or a list of entries, results are
+    those entries plus { candidate }. ]]
 local job
 
 function BG:StopScan()
@@ -160,8 +160,11 @@ function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
             else
                 this.checked = this.checked + 1
                 if best and evaluate then
-                    best.candidate = candidate
-                    this.results[#this.results + 1] = best
+                    -- One entry, or a list of them (an armor kit: one per slot it improves).
+                    for _, entry in ipairs(best[1] and best or { best }) do
+                        entry.candidate = candidate
+                        this.results[#this.results + 1] = entry
+                    end
                 elseif best then
                     if not candidate.link then
                         local _, loaded = GetInfo(candidate.id)

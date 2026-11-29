@@ -16,7 +16,7 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
 - **Crafting for other players**: `/bgear view target` inspects your target and makes them the preview: tooltips and your recipe list then show which of your recipes would be upgrades for them, and the "Arrows for:" picker above the recipe search box shows whose upgrades the arrows are for. Their spec is read from their talents; if it can't be, or they play another spec, set it with `/bgear view target <spec>` (for example `holy`). `/bgear view off` goes back to your own upgrades.
 - **BetterGearing window**: click the small BetterGearing icon next to the close button of your character window (for you) or the inspect window (for that player), or type `/bgear find`. It opens beside that window and lists upgrades, wearable now or within 5 levels, in four views picked with the icons at its top right:
   - **Crafted gear**: recipes that would be upgrades, grouped by profession, best first, with the gain or the level they need. "Showing:" picks which recipes: this character's, all your characters' (with who can make each), or all professions (every gear recipe, with the skill needed and where it is learned, and who of yours already knows it). Recipes are learned each time a character opens a profession window and are saved account-wide, so log in on each crafter and open each profession once.
-  - **Enchants**: enchants that would beat the one already on each piece of gear they wear, grouped by slot, showing what is on it now. The enchant's description and the current enchant on the item are read as stats and scored with the same weights; extra weapon damage per hit counts as DPS for that weapon's speed. Enchants with effects that aren't stats (Crusader, run speed) aren't scored.
+  - **Enchants**: enchants that would beat the one already on each piece of gear they wear, grouped by slot, showing what is on it now. The enchant's description and the current enchant on the item are read as stats and scored with the same weights; extra weapon damage per hit counts as DPS for that weapon's speed. Enchants with effects that aren't stats (Crusader, run speed) aren't scored. Items from other professions that permanently improve a worn item (Leatherworking armor kits, Engineering scopes, Tailoring spellthreads if Forever has them) are listed with them under each slot they would improve, with their profession's icon. They are recognized from their "Use:" text ("Permanently increase the armor value of an item worn on..."), so new ones are picked up without an update.
   - **Consumables**: food and elixirs whose buff suits their spec, best first, usable now or within 5 levels, with the buff each gives. The buff is read from the item's "Use:" text. Health and mana buffs count as the stamina or intellect that would give them; healing and mana potions aren't buffs and aren't listed.
   - **Dungeon drops**: boss drops, trash drops and dungeon quest rewards, grouped by dungeon from lowest to highest. Dungeons still too high for them start folded; click a dungeon to fold or unfold it. The data comes from the DungeonJournal (ForeverDungeonJournal) addon, which must be installed; BetterGearing reads it in game and ships none of it.
 
@@ -30,6 +30,7 @@ Each profile gives every stat a weight: how much one point of that stat is worth
 The tooltip turns that into a verdict:
 
 - **upgrade +X / worse -X**: the item's score minus the score of what it would replace. For rings, trinkets and one-handers that can go in two slots, it is compared against whichever slot gains the most.
+- **Two-handers** are compared against your main hand and off hand together. While you hold a two-hander, a one-hander or off hand is compared as a pair with the best partner for the other hand in your bags (usable now), and the tooltip names it ("with Nightglow Concoction in off hand"). Without a partner, a one-hander is compared with the two-hander alone and an off hand can't be judged.
 - **The percentage**: that difference against the total score of all your worn gear, so a small gain over a nearly worthless starter item is not shown as +200%.
 - **about the same**: less than 0.1 worse and not enough better to count (more than 0.1, and more than 1% of what it replaces).
 - **equipped**: you are already wearing this item (another copy counts too).
@@ -84,11 +85,12 @@ python3 tools/gen_recipes.py ../WhatsTraining RecipeData.lua
 
 ## Tests
 
-Offline tests for the enchant, food and elixir scoring run with LuaJIT (Lua 5.1, as in the game) from this folder, using stand-ins for the WoW API (`tools/wow_stubs.lua`):
+Offline tests for the enchant, food and elixir scoring and for weapon pairs run with LuaJIT (Lua 5.1, as in the game) from this folder, using stand-ins for the WoW API (`tools/wow_stubs.lua`):
 
 ```
 luajit tools/test_effects.lua
 luajit tools/test_enchants.lua
+luajit tools/test_pairs.lua
 ```
 
 ## Commands
@@ -106,7 +108,7 @@ luajit tools/test_enchants.lua
 | `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops) |
 | `/bgear set <stat> <value>` | Change one weight on the active profile |
 | `/bgear reset` | Reset the active profile to default weights |
-| `/bgear debug [item link]` | List the stats read from an item |
+| `/bgear debug [item link]` | List the stats read from an item, and how its enchant and "Use:" text are read |
 
 ## Limitations
 

@@ -150,6 +150,17 @@ SlashCmdList["BETTERGEARING"] = function(input)
         for _, line in ipairs(info.unparsed) do
             BG:Print("  |cffff8800not understood:|r " .. line)
         end
+        if info.enchantText then
+            local stats = BG:ParseEffectText(info.enchantText)
+            BG:Print("  enchant: " .. info.enchantText .. " -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800not understood|r"))
+        end
+        -- Food, elixirs, armor kits: how their "Use:" text is read.
+        local use = BG:ItemUseText(link)
+        if use and use ~= "" then
+            local stats = BG:ParseEffectText(use)
+            BG:Print("  use: " .. use)
+            BG:Print("    -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800no stats understood|r"))
+        end
     else
         BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), set <stat> <value>, reset, debug [link]")
     end

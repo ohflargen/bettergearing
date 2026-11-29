@@ -25,8 +25,8 @@ local MODES = {
         title = "BetterGearing - Enchants",
         icon = "Interface\\Icons\\Trade_Engraving",
         tipTitle = "Enchants",
-        tip = "Enchants that would beat what is on their gear now, by slot.",
-        noun = { "slot", "slots" },
+        tip = "Enchants that would beat what is on their gear now, by slot, and other professions' armor kits, scopes and the like.",
+        noun = { "group", "groups" },
         none = "No enchants would improve %s's gear right now.",
     },
     consumables = {
@@ -49,7 +49,7 @@ local MODE_ORDER = { "craft", "enchants", "consumables", "dungeons" }
 
 -- Enchant groups in the order of the character window's slots.
 local SLOT_ORDER = { Head = 1, Shoulder = 2, Back = 3, Chest = 4, Wrist = 5, Hands = 6, Legs = 7, Feet = 8,
-    Weapon = 9, ["Two-Hand Weapon"] = 10, Shield = 11 }
+    Weapon = 9, ["Two-Hand Weapon"] = 10, Shield = 11, Ranged = 12 }
 local KIND_ICONS = { Food = "Interface\\Icons\\INV_Misc_Food_15", Elixirs = "Interface\\Icons\\INV_Potion_01" }
 
 local SCOPES = {
@@ -185,8 +185,14 @@ local function GroupsOf(entry)
     if mode == "craft" then
         return { { name = candidate.profession or "?", from = CraftSourceText(candidate) } }
     elseif mode == "enchants" then
+        -- Enchanting's enchants and other professions' armor kits, scopes... together, by slot.
         local now = entry.currentText and ("now: " .. entry.currentText) or "not enchanted"
-        return { { name = entry.slotLabel, from = CraftSourceText(candidate), suffix = " |cff999999(" .. now .. ")|r" } }
+        local from = CraftSourceText(candidate)
+        if candidate.item and candidate.profession then
+            -- Say which profession makes it (the row's icon shows it too).
+            from = candidate.profession .. (from ~= "" and (", " .. from) or "")
+        end
+        return { { name = entry.slotLabel, from = from, suffix = " |cff999999(" .. now .. ")|r" } }
     elseif mode == "consumables" then
         return { { name = candidate.profession == "Cooking" and "Food" or "Elixirs", from = CraftSourceText(candidate) } }
     end
@@ -222,7 +228,12 @@ end
 local function GroupBefore(a, b)
     local mode = Mode()
     if mode == "enchants" then
-        return (SLOT_ORDER[a.name] or 99) < (SLOT_ORDER[b.name] or 99)
+        -- Slots in character-window order.
+        local aOrder, bOrder = SLOT_ORDER[a.name] or 99, SLOT_ORDER[b.name] or 99
+        if aOrder ~= bOrder then
+            return aOrder < bOrder
+        end
+        return a.name < b.name
     elseif mode == "consumables" then
         return a.name == "Food" and b.name ~= "Food"
     elseif mode == "craft" then
@@ -250,7 +261,7 @@ local function BuildLines()
                 byName[membership.name] = group
                 groups[#groups + 1] = group
             end
-            group.items[#group.items + 1] = { entry = entry, from = membership.from, effect = entry.effect }
+            group.items[#group.items + 1] = { entry = entry, from = membership.from, effect = membership.effect or entry.effect }
             if entry.candidate and entry.candidate.mine then
                 group.mine = true
             end
@@ -357,6 +368,11 @@ local function RowLook(entry)
     local name, quality, equipLoc, icon = ItemInfo(entry.link)
     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
     local slot = Mode() ~= "consumables" and equipLoc and _G[equipLoc] or ""
+    local candidate = entry.candidate
+    if Mode() == "enchants" and candidate and candidate.item then
+        -- Armor kits and the like, among the enchants: show which profession makes them.
+        icon = PROFESSION_ICONS[candidate.profession] or icon
+    end
     return name or "?", icon, color and color.hex or "|cffffffff", slot
 end
 
@@ -494,8 +510,17 @@ function Start(keepScroll)
         if mode == "craft" then
             BG:ScanItems(BG:CraftCandidates(Scope()), who, profiles, OnScan)
         elseif mode == "enchants" then
-            BG:ScanItems(BG:EnchantCandidates(Scope()), who, profiles, OnScan,
-                function(candidate, w, p) return BG:EvaluateEnchant(candidate, w, p) end)
+            -- Enchanting's enchants, then other professions' items (armor kits, scopes...).
+            local candidates = BG:EnchantCandidates(Scope())
+            for _, candidate in ipairs(BG:ItemEnchantCandidates(Scope())) do
+                candidates[#candidates + 1] = candidate
+            end
+            BG:ScanItems(candidates, who, profiles, OnScan, function(candidate, w, p)
+                if candidate.item then
+                    return BG:EvaluateItemEnchant(candidate, w, p)
+                end
+                return BG:EvaluateEnchant(candidate, w, p)
+            end)
         elseif mode == "consumables" then
             BG:ScanItems(BG:ConsumableCandidates(Scope()), who, profiles, OnScan,
                 function(candidate, w, p) return BG:EvaluateConsumable(candidate, w, p) end)

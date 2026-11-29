@@ -24,6 +24,17 @@ local cases = {
     { "Stamina +5", { sta = 5 } },
     { "+2 Weapon Damage", { weapondamage = 2 } },
     { "Crusader", nil },
+    { "Use: Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 24. Only one enchantment may be used per item.", { armor = 24 } },
+    { "Use: Attaches a permanent scope to a bow or gun that increases its damage by 3.", { weapondamage = 3 } },
+    { "Reinforced (+24 Armor)", { armor = 24 } },
+    { "Use: Permanently adds 6 spell power to an item worn on the chest, legs, hands or feet. Only one enchantment may be used per item.", { heal = 6, spdmg = 6 } },
+    { "Use: Permanently increase the spell power of an item worn on the chest, legs, hands or feet by 6.", { heal = 6, spdmg = 6 } },
+    { "Use: Permanently adds +6 Spell Power to leg armor.", { heal = 6, spdmg = 6 } },
+    -- Forever's Forceful and Mystic kits (text from metabot.gg).
+    { "Use: Permanently increase the Attack Power value by 4 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.", { ap = 4, armor = 16 } },
+    { "Use: Permanently increase the Spell Power value by 2 and the armor value by 16 of an item worn on the chest, legs, hands, or feet.", { heal = 2, spdmg = 2, armor = 16 } },
+    { "Use: Attaches an Iron Spike to your shield that deals damage every time you block with it.", nil },
+    { "Use: Permanently embroider your pants, increasing spell damage and healing by up to 25 and Stamina by 15.", { heal = 25, spdmg = 25, sta = 15 } },
 }
 
 local failed = 0

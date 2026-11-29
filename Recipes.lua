@@ -175,6 +175,30 @@ function BG:EnchantCandidates(scope)
     return list
 end
 
+--[[ BG:ItemEnchantCandidates(scope) -> list of { id, spell, skill, sources, mine, crafters, profession, item = true }
+    Items from other professions that might improve a worn item (armor kits, scopes, spellthreads):
+    every non-gear item those professions make; BG:EvaluateItemEnchant keeps the ones whose "Use:"
+    text says they permanently improve an item. ]]
+local ITEM_ENCHANT_PROFESSIONS = { "Leatherworking", "Tailoring", "Engineering", "Blacksmithing" }
+
+function BG:ItemEnchantCandidates(scope)
+    local list = {}
+    for _, profession in ipairs(ITEM_ENCHANT_PROFESSIONS) do
+        for _, recipe in ipairs(self.RECIPE_DATA and self.RECIPE_DATA[profession] or {}) do
+            if not IsGear(recipe[3]) then
+                local mine, crafters = KnownBy(profession, recipe[1])
+                if InScope(scope, mine, crafters) then
+                    list[#list + 1] = {
+                        id = recipe[3], spell = recipe[1], skill = recipe[2], sources = SourceWords(recipe[4]),
+                        mine = mine, crafters = crafters, profession = profession, item = true,
+                    }
+                end
+            end
+        end
+    end
+    return list
+end
+
 --[[ BG:ConsumableCandidates(scope) -> list of { id, spell, skill, sources, mine, crafters, profession }
     Food (Cooking) and elixirs (Alchemy) for BG:ScanItems with BG:EvaluateConsumable. ]]
 function BG:ConsumableCandidates(scope)

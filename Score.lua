@@ -27,10 +27,75 @@ local function CanDualWield()
     return BG.DUAL_WIELD_CLASSES[classFile] or false
 end
 
+-- Links of the one-handers, off-hand items and shields in the player's bags, the possible partners
+-- for a one-hander or off hand that would replace a two-hander. Kept until the bags change.
+local HAND_LOCS = {
+    INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true,
+    INVTYPE_HOLDABLE = true, INVTYPE_SHIELD = true,
+}
+local bagHands
+
+local function ScanBagHands()
+    local Container = C_Container or {}
+    local NumSlots = Container.GetContainerNumSlots or GetContainerNumSlots
+    local ItemLink = Container.GetContainerItemLink or GetContainerItemLink
+    local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local list = {}
+    if not NumSlots or not ItemLink or not Instant then
+        return list
+    end
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, NumSlots(bag) or 0 do
+            local link = ItemLink(bag, slot)
+            if link then
+                local loc = select(4, Instant(link))
+                if HAND_LOCS[loc] then
+                    list[#list + 1] = link
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- A failed scan only means no pairing; it must never take the tooltip line down with it.
+local function SafeScan()
+    local ok, list = pcall(ScanBagHands)
+    if not ok and BG.debug then
+        BG:Print(list)
+    end
+    return ok and list or {}
+end
+
+local function BagHandLinks()
+    bagHands = bagHands or SafeScan()
+    return bagHands
+end
+
+BG:OnChanged(function()
+    bagHands = nil
+end)
+
+-- Rescore when a weapon or off hand comes into or leaves the bags: it can change which pair is best.
+local bagWatcher = CreateFrame("Frame")
+bagWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+bagWatcher:SetScript("OnEvent", function()
+    if not BetterGearingDB then
+        return
+    end
+    local old = bagHands and table.concat(bagHands, ",")
+    local new = SafeScan()
+    bagHands = new
+    if old and old ~= table.concat(new, ",") then
+        BG:Changed()
+    end
+end)
+
 --[[ "Who": whose gear an item is judged against.
     The logged-in character by default; Preview.lua builds the same shape for other characters.
       class, level, dualWield
       Link(slot)  : link of the item worn in that slot, or nil
+      BagLinks()  : links of the one-handers, off hands and shields in their bags (logged-in character only)
       isPlayer    : the logged-in character (red tooltip text then decides usability)
       noGear      : nothing is known about the gear (a spec preview), only raw scores make sense
 ]]
@@ -39,6 +104,7 @@ function BG:PlayerWho()
     return {
         isPlayer = true, class = classFile, level = UnitLevel("player") or 1, dualWield = CanDualWield(),
         Link = function(slot) return GetInventoryItemLink("player", slot) end,
+        BagLinks = BagHandLinks,
     }
 end
 
@@ -196,12 +262,76 @@ local function ReplaceOptions(info, profile, who)
         end
         return { { OFF } }
     elseif loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE" then
-        if mainIsTwoHand and not profile.needShield then
+        -- Next to a two-hander only as half of a pair with a one-hander (see TwoHandPair).
+        if mainIsTwoHand then
             return nil, "offhand"
         end
         return { { OFF } }
     end
     return nil, "notgear"
+end
+
+local MAIN_HAND_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
+
+-- Can an item of this kind go in the off hand next to a one-hander?
+local function FitsOffHand(loc, profile, who)
+    if profile.needShield then
+        return loc == "INVTYPE_SHIELD"
+    end
+    if loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND" then
+        return who.dualWield and true or false
+    end
+    return loc == "INVTYPE_HOLDABLE" or loc == "INVTYPE_SHIELD"
+end
+
+-- While a two-hander is worn, a one-hander or off hand only replaces it together with a partner
+-- for the other hand. Pairs the item with the best partner in the bags that can be used now:
+-- returns { delta, base, diffs, partner = info }, or nil when there is no two-hander or partner.
+local function TwoHandPair(info, link, profile, who)
+    if not who.BagLinks then
+        return nil
+    end
+    local main = Equipped(MAIN, who)
+    if not main or main.equipLoc ~= "INVTYPE_2HWEAPON" then
+        return nil
+    end
+    local asMain = MAIN_HAND_LOCS[info.equipLoc]
+    local asOff = FitsOffHand(info.equipLoc, profile, who)
+    if not asMain and not asOff then
+        return nil
+    end
+    local itemScore, mainScore = BG:Score(info, profile), BG:Score(main, profile)
+    local best
+    for _, other in ipairs(who.BagLinks()) do
+        local partner = other ~= link and BG:GetItem(other)
+        if partner and not partner.notGear and not partner.unusable and not partner.needsTraining
+            and (partner.minLevel or 0) <= (who.level or 1) then
+            -- Which hand the partner would go in (off hand first when either works).
+            local hand
+            if asMain and FitsOffHand(partner.equipLoc, profile, who) then
+                hand = "off"
+            elseif asOff and MAIN_HAND_LOCS[partner.equipLoc] then
+                hand = "main"
+            end
+            local delta = hand and itemScore + BG:Score(partner, profile) - mainScore
+            if delta and (not best or delta > best.delta) then
+                best = { delta = delta, base = mainScore, partner = partner, partnerHand = hand }
+            end
+        end
+    end
+    if best then
+        local diffs = {}
+        for _, source in ipairs({ info, best.partner }) do
+            for stat, value in pairs(source.stats) do
+                diffs[stat] = (diffs[stat] or 0) + value
+            end
+        end
+        for stat, value in pairs(main.stats) do
+            diffs[stat] = (diffs[stat] or 0) - value
+        end
+        best.diffs = diffs
+    end
+    return best
 end
 
 --[[ BG:Compare(link, profile[, who])
@@ -210,6 +340,9 @@ end
       reason    : nil when comparable, else "notgear" | "equipped" | "unusable" | "mismatch" | "shield" | "offhand"
       level     : required level when the character is too low (still compared)
       score, base, delta, diffs = { stat = change }
+      partner   : while a two-hander is worn, the item from the bags this one-hander or off hand
+                  is paired with to replace it (delta and diffs are for the pair), else nil
+      partnerHand : "main" or "off", the hand the partner would go in
       upgrade   : true when it should get an arrow for this profile
 ]]
 function BG:Compare(link, profile, who)
@@ -239,7 +372,8 @@ function BG:Compare(link, profile, who)
     if blocked == "pending" then
         return { pending = true }
     end
-    if not options then
+    local pair = TwoHandPair(info, link, profile, who)
+    if not options and not pair then
         result.reason = blocked
         return result
     end
@@ -249,7 +383,7 @@ function BG:Compare(link, profile, who)
     -- one-hander can still be compared against the other ring or weapon slot.
     local key = ItemKey(link)
     local best
-    for _, slots in ipairs(options) do
+    for _, slots in ipairs(options or {}) do
         local base, diffs, same = 0, {}, false
         for stat, value in pairs(info.stats) do
             diffs[stat] = value
@@ -278,12 +412,17 @@ function BG:Compare(link, profile, who)
             best = { delta = delta, base = base, diffs = diffs }
         end
     end
+    -- Replacing a two-hander with this item and a partner from the bags.
+    if pair and (not best or pair.delta > best.delta) then
+        best = pair
+    end
     if not best then
         result.reason = "equipped"
         return result
     end
 
     result.delta, result.base, result.diffs = best.delta, best.base, best.diffs
+    result.partner, result.partnerHand = best.partner, best.partnerHand
 
     if self:IsMismatch(info, profile) then
         result.reason = "mismatch"

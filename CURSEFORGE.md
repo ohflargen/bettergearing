@@ -7,6 +7,7 @@ Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows
 ## Features
 
 - **Tooltip verdict on every piece of gear**: upgrade, worse, about the same, or equipped, with the stat changes that decided it and the gain as a percentage of your whole kit.
+- **Staff or one-hander and off hand?** A two-hander is weighed against both hands together, and while you hold one, a one-hander or off hand is weighed together with the best partner in your bags, named in the tooltip.
 - **Upgrade arrows** on Bagnon bag slots, quest rewards, and recipes in the profession window.
 - **Crafting help**: see at a glance which recipes are worth making, and for whom (see below).
 - **Sensible rules**: items you can't equip, and items whose stats are mostly wasted on your spec (spell power on a hunter), are never suggested.
@@ -56,7 +57,7 @@ To browse your whole recipe list with their upgrades marked, target them and typ
 
 Two more views, from the icons at the window's top right:
 
-- **Enchants** (enchanting icon): enchants that would beat what is already on each piece of their gear, by slot, showing the current enchant and how much better each one is. Perfect for "I can put +5 Stamina on those bracers".
+- **Enchants** (enchanting icon): enchants that would beat what is already on each piece of their gear, by slot, showing the current enchant and how much better each one is. Perfect for "I can put +5 Stamina on those bracers". Other professions' armor kits, scopes and the like are listed alongside, under each slot they would improve.
 - **Consumables** (food icon): food and elixirs whose buffs suit their spec, best first, with the buff each gives.
 
 Both follow **Showing:** like crafted gear, so you can see what you can make, what your characters can make, or everything there is.

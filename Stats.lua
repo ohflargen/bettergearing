@@ -220,6 +220,7 @@ local EFFECT_STATS = {
     strength = { "str" }, agility = { "agi" }, stamina = { "sta" }, intellect = { "int" }, spirit = { "spi" },
     ["all stats"] = { "str", "agi", "sta", "int", "spi" }, ["all attributes"] = { "str", "agi", "sta", "int", "spi" },
     armor = { "armor" }, ["armor value"] = { "armor" },
+    ["its damage"] = { "weapondamage" },        -- scopes: "...a bow or gun that increases its damage by 2"
     ["attack power"] = { "ap" }, ["melee attack power"] = { "ap" }, ["ranged attack power"] = { "rap" },
     defense = { "defense" }, ["defense skill"] = { "defense" },
     ["spell power"] = { "heal", "spdmg" }, ["spell damage and healing"] = { "heal", "spdmg" },
@@ -240,7 +241,9 @@ local function AddWords(stats, words, value)
     local found = false
     -- "Stamina and Spirit", "Strength, Agility and Stamina"
     for word in (words:gsub(",? and ", ",")):gmatch("[^,]+") do
-        local targets = EFFECT_STATS[strtrim(word)]
+        word = strtrim(word)
+        -- "the Attack Power value by 4" (Forever's Forceful and Mystic kits): the stat without "value".
+        local targets = EFFECT_STATS[word] or EFFECT_STATS[(word:gsub(" value$", ""))]
         if targets then
             for _, stat in ipairs(targets) do
                 Add(stats, stat, value * (targets.scale or 1))
@@ -260,6 +263,10 @@ function BG:ParseEffectText(text)
     lower = strtrim(lower):gsub("%.$", "")
     for sentence in (lower .. ". "):gmatch("(.-)%.%s") do
         sentence = strtrim(sentence):gsub("^use: ", ""):gsub("^equip: ", "")
+        -- Armor kits: "increase the armor value of an item worn on the chest, legs, hands or feet by 8"
+        sentence = sentence:gsub(" of an item worn on [%a, ]- by ", " by ")
+        -- An enchant line with a name: "Reinforced (+8 Armor)"
+        sentence = sentence:match("%((%+[%d%.]+ [^)]+)%)") or sentence
         sentence = sentence:gsub(" for %d+ [%a ]+$", ""):gsub(" for 1 hour$", "")
         local value, words
         -- "...to do 2 additional points of damage", "+2 weapon damage"
@@ -269,19 +276,31 @@ function BG:ParseEffectText(text)
             Add(stats, "weapondamage", tonumber(value))
             found = true
         else
-            -- "increase stamina by 3", "increases your agility by 4", "improves ... by up to 30"
-            words, value = sentence:match("increases? (.-) by up to ([%d%.]+)")
-            if not words then
-                words, value = sentence:match("increases? (.-) by ([%d%.]+)")
+            -- "increase stamina by 3", "increases your agility by 4", "improves ... by up to 30",
+            -- "increasing spell damage and healing by up to 25 and stamina by 15"
+            local rest = sentence:match("increas%a* (.+)$") or sentence:match("improves? (.+)$")
+            local matched = false
+            if rest then
+                rest = rest:gsub(" by up to ", " by ")
+                for clause, amount in rest:gmatch("(.-) by ([%d%.]+)") do
+                    clause = clause:gsub("^,? ?and ", "")
+                    if AddWords(stats, clause, tonumber(amount)) then
+                        matched = true
+                    end
+                end
             end
-            if not words then
-                words, value = sentence:match("improves? (.-) by ([%d%.]+)")
-            end
-            if words and AddWords(stats, words, tonumber(value)) then
+            if matched then
                 found = true
             else
-                -- "gain 6 stamina and spirit", "give +5 health", "+3 agility", "agility +3"
-                value, words = sentence:match("gains? %+?([%d%.]+) (.+)$")
+                -- "adds 6 spell power to an item worn on...", "gain 6 stamina and spirit",
+                -- "give +5 health", "+3 agility", "agility +3"
+                value, words = sentence:match("adds? %+?([%d%.]+) (.-) to ")
+                if not value then
+                    value, words = sentence:match("adds? %+?([%d%.]+) (.+)$")
+                end
+                if not value then
+                    value, words = sentence:match("gains? %+?([%d%.]+) (.+)$")
+                end
                 if not value then
                     value, words = sentence:match("gives? %+?([%d%.]+) additional (.+)$")
                 end

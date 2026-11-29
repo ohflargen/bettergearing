@@ -57,6 +57,51 @@ r = BG:EvaluateConsumable({ id = 104 }, who, profiles)
 Check("Level 33 elixir shows as 'at 33' for level 30", type(r) == "table" and r.level == 33)
 Check("Unloaded item is pending", BG:EvaluateConsumable({ id = 999 }, who, profiles) == "pending")
 
+-- Items from other professions that improve a worn item.
+items.legs = { link = "legs", name = "Leggings", equipLoc = "INVTYPE_LEGS", stats = { agi = 5 }, enchantText = "Reinforced (+8 Armor)", classID = 4, subclassID = 2 }
+items.bow = { link = "bow", name = "Bow", equipLoc = "INVTYPE_RANGED", stats = { rdps = 15 }, speed = 3.0, classID = 2, subclassID = 2 }
+worn[7], worn[18] = "legs", "bow"
+ITEMS[200] = { "Thick Armor Kit", 30, "Use: Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 24. Only one enchantment may be used per item." }
+ITEMS[201] = { "Light Armor Kit", 1, "Use: Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 8. Only one enchantment may be used per item." }
+ITEMS[202] = { "Accurate Scope", 25, "Use: Attaches a permanent scope to a bow or gun that increases its damage by 3." }
+ITEMS[203] = { "Iron Shield Spike", 20, "Use: Attaches an Iron Spike to your shield that deals damage every time you block with it." }
+ITEMS[204] = { "Bolt of Linen Cloth", 0, "" }
+r = BG:EvaluateItemEnchant({ id = 200, item = true }, who, profiles)
+Check("Thick Armor Kit beats Reinforced (+8) on legs: " .. tostring(r and r[1] and r[1].effect),
+    type(r) == "table" and #r == 1 and r[1].slotLabel == "Legs" and r[1].currentText == "Reinforced (+8 Armor)")
+-- Forever's kits add a stat on top of the armor: the attack power one beats a plain kit for a hunter.
+items.legs.enchantText = "Reinforced (+16 Armor)"
+ITEMS[206] = { "Forceful Medium Armor Kit", 15, "Use: Permanently increase the Attack Power value by 4 and the armor value by 16 of an item worn on the chest, legs, hands, or feet." }
+ITEMS[207] = { "Mystic Medium Armor Kit", 15, "Use: Permanently increase the Spell Power value by 2 and the armor value by 16 of an item worn on the chest, legs, hands, or feet." }
+r = BG:EvaluateItemEnchant({ id = 206, item = true }, who, profiles)
+Check("Forceful kit beats a Medium Armor Kit for a hunter: " .. tostring(r and r[1] and r[1].effect),
+    type(r) == "table" and r[1].slotLabel == "Legs" and r[1].delta > 0)
+Check("Mystic kit (spell power) is not suggested to a hunter", BG:EvaluateItemEnchant({ id = 207, item = true }, who, profiles) == nil)
+items.legs.enchantText = "Reinforced (+8 Armor)"
+Check("Light Armor Kit is no better than the +8 already on", BG:EvaluateItemEnchant({ id = 201, item = true }, who, profiles) == nil)
+r = BG:EvaluateItemEnchant({ id = 202, item = true }, who, profiles)
+Check("Accurate Scope on a 3.0 bow adds ranged DPS: " .. tostring(r and r[1] and r[1].effect),
+    type(r) == "table" and r[1].slotLabel == "Ranged" and r[1].effect:find("ranged DPS") ~= nil)
+
+-- A level 20 priest in cloth legs, gloves and boots, none enchanted: a spell power kit
+-- improves each of the three, so it is listed under each slot.
+items.robeLegs = { link = "robeLegs", name = "Cloth Pants", equipLoc = "INVTYPE_LEGS", stats = { int = 3 }, classID = 4, subclassID = 1 }
+items.clothHands = { link = "clothHands", name = "Cloth Gloves", equipLoc = "INVTYPE_HAND", stats = { int = 2 }, classID = 4, subclassID = 1 }
+items.clothFeet = { link = "clothFeet", name = "Cloth Boots", equipLoc = "INVTYPE_FEET", stats = { int = 2 }, classID = 4, subclassID = 1 }
+local priestWorn = { [7] = "robeLegs", [10] = "clothHands", [8] = "clothFeet" }
+local priest = { class = "PRIEST", level = 20, dualWield = false, Link = function(slot) return priestWorn[slot] end }
+local priestProfiles = BG:ProfilesFor("PRIEST", "holy")
+ITEMS[205] = { "Arcane Armor Kit", 20, "Use: Permanently adds 6 spell power to an item worn on the chest, legs, hands or feet. Only one enchantment may be used per item." }
+r = BG:EvaluateItemEnchant({ id = 205, item = true }, priest, priestProfiles)
+local slots = {}
+for _, entry in ipairs(type(r) == "table" and r or {}) do slots[#slots + 1] = entry.slotLabel end
+table.sort(slots)
+Check("Spell power kit for a level 20 holy priest, per slot: " .. table.concat(slots, ", "), table.concat(slots, ",") == "Feet,Hands,Legs")
+Check("Shield spike is not scored", BG:EvaluateItemEnchant({ id = 203, item = true }, who, profiles) == nil)
+Check("Cloth is not an item enchant", BG:EvaluateItemEnchant({ id = 204, item = true }, who, profiles) == nil)
+local itemEnchants = BG:ItemEnchantCandidates("all")
+Check("Item enchant candidates (non-gear from four professions): " .. #itemEnchants, #itemEnchants > 100)
+
 -- Candidate lists from the generated data.
 local enchants = BG:EnchantCandidates("all")
 Check("Enchant candidates from RecipeData: " .. #enchants, #enchants > 100)

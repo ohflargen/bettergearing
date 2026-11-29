@@ -89,17 +89,48 @@ local function EnchantKind(name)
     return ENCHANT_SLOTS[what:lower()], short
 end
 
--- Stats with extra weapon damage per hit turned into damage per second for that weapon.
+local RANGED = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+local BOW_GUN = { [2] = true, [3] = true, [18] = true }     -- bows, guns, crossbows (not wands)
+local function IsBowOrGun(item)
+    return item.classID == 2 and BOW_GUN[item.subclassID] == true
+end
+
+-- Stats with extra weapon damage per hit turned into damage per second for that weapon (ranged
+-- damage for a bow or gun).
 local function WithDps(stats, item)
     local result = {}
     for stat, value in pairs(stats) do
         result[stat] = value
     end
     if result.weapondamage then
-        result.dps = (result.dps or 0) + result.weapondamage / (item and item.speed or DEFAULT_SPEED)
+        local stat = item and RANGED[item.equipLoc] and "rdps" or "dps"
+        result[stat] = (result[stat] or 0) + result.weapondamage / (item and item.speed or DEFAULT_SPEED)
         result.weapondamage = nil
     end
     return result
+end
+
+--[[ Items from other professions that permanently improve a worn item (armor kits, scopes,
+    spellthreads...): which slots they go on, read from their "Use:" text. ]]
+local ITEM_SLOT_WORDS = {
+    { "chest", 5, "Chest" }, { "legs?", 7, "Legs" }, { "pants", 7, "Legs" }, { "leggings", 7, "Legs" },
+    { "hands", 10, "Hands" }, { "gloves", 10, "Hands" }, { "feet", 8, "Feet" }, { "boots", 8, "Feet" },
+    { "shoulders?", 3, "Shoulder" }, { "head", 1, "Head" }, { "helm", 1, "Head" },
+    { "wrists?", 9, "Wrist" }, { "bracers?", 9, "Wrist" }, { "cloak", 15, "Back" },
+    { "shield", 17, "Shield", IsShield },
+    { "bow", 18, "Ranged", IsBowOrGun }, { "gun", 18, "Ranged", IsBowOrGun }, { "crossbow", 18, "Ranged", IsBowOrGun },
+    { "two%-handed", 16, "Two-Hand Weapon", IsTwoHand }, { "weapon", 16, "Weapon", IsMeleeWeapon },
+}
+
+local function ItemTargets(lower)
+    local targets, used = {}, {}
+    for _, word in ipairs(ITEM_SLOT_WORDS) do
+        if not used[word[2]] and lower:find("%f[%a]" .. word[1] .. "%f[%A]") then
+            used[word[2]] = true
+            targets[#targets + 1] = { slot = word[2], label = word[3], fits = word[4] or Any }
+        end
+    end
+    return targets
 end
 
 -- Short "+3 Agi, +6 Sta" text for a stats table.
@@ -129,6 +160,45 @@ local function BestGain(profiles, Gain)
     end
 end
 
+--[[ The slots an enchant would improve: scored against the enchant already on the item worn
+    there. targets = { { slot, label, fits }, ... }. Returns "pending", nil, or the best one as
+    { delta, profile, other, slotLabel, currentText, effect }; with every = true, a list of one such
+    entry per slot it improves. ]]
+local function BestSlot(self, stats, targets, who, profiles, every)
+    local best
+    local list = {}
+    for _, target in ipairs(targets) do
+        local link = who.Link(target.slot)
+        if link then
+            local item = self:GetItem(link)
+            if not item then
+                return "pending"
+            end
+            if not item.notGear and target.fits(item) then
+                local new = WithDps(stats, item)
+                local current = WithDps(self:ParseEffectText(item.enchantText) or {}, item)
+                local delta, profile, other = BestGain(profiles, function(p)
+                    return self:Score({ stats = new }, p) - self:Score({ stats = current }, p)
+                end)
+                local entry = delta and {
+                    delta = delta, profile = profile, other = other, slotLabel = target.label,
+                    currentText = item.enchantText, effect = self:DescribeStats(new),
+                }
+                if entry then
+                    list[#list + 1] = entry
+                end
+                if entry and (not best or (best.other and not other) or (best.other == other and delta > best.delta)) then
+                    best = entry
+                end
+            end
+        end
+    end
+    if every then
+        return #list > 0 and list or nil
+    end
+    return best
+end
+
 --[[ BG:EvaluateEnchant(candidate, who, profiles)
     "pending" while data loads, nil when it is no improvement for any slot they wear, else
     { delta, profile, other, spell, name, slotLabel, currentText, effect }. ]]
@@ -145,30 +215,55 @@ function BG:EvaluateEnchant(candidate, who, profiles)
     if not stats then
         return nil
     end
-    local best
+    local targets = {}
     for _, slot in ipairs(kind.slots) do
-        local link = who.Link(slot)
-        if link then
-            local item = self:GetItem(link)
-            if not item then
-                return "pending"
-            end
-            if not item.notGear and kind.fits(item) then
-                local new = WithDps(stats, item)
-                local current = WithDps(self:ParseEffectText(item.enchantText) or {}, item)
-                local delta, profile, other = BestGain(profiles, function(p)
-                    return self:Score({ stats = new }, p) - self:Score({ stats = current }, p)
-                end)
-                if delta and (not best or (best.other and not other) or (best.other == other and delta > best.delta)) then
-                    best = {
-                        delta = delta, profile = profile, other = other, spell = spell, name = short,
-                        slotLabel = kind.label, currentText = item.enchantText, effect = self:DescribeStats(new),
-                    }
-                end
-            end
-        end
+        targets[#targets + 1] = { slot = slot, label = kind.label, fits = kind.fits }
+    end
+    local best = BestSlot(self, stats, targets, who, profiles)
+    if type(best) == "table" then
+        best.spell, best.name = spell, short
     end
     return best
+end
+
+--[[ BG:EvaluateItemEnchant(candidate, who, profiles)
+    An item from another profession that permanently improves a worn item (armor kit, scope,
+    spellthread...): "pending", nil (not one, or no improvement), or a list with one entry per slot
+    it improves (see BestSlot), each with { link, level }. ]]
+function BG:EvaluateItemEnchant(candidate, who, profiles)
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local name, link, _, _, minLevel = GetInfo(candidate.id)
+    if not name then
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            pcall(C_Item.RequestLoadItemDataByID, candidate.id)
+        end
+        return "pending"
+    end
+    local level = who.level or 1
+    if (minLevel or 0) > level + LOOKAHEAD_LEVELS then
+        return nil
+    end
+    local text = self:ItemUseText(link)
+    if text == nil then
+        return "pending"
+    end
+    local lower = text:lower()
+    if not lower:find("permanent") then
+        return nil
+    end
+    local stats = self:ParseEffectText(text)
+    local targets = stats and ItemTargets(lower)
+    if not targets or #targets == 0 then
+        return nil
+    end
+    local entries = BestSlot(self, stats, targets, who, profiles, true)
+    if type(entries) == "table" then
+        for _, entry in ipairs(entries) do
+            entry.link = link
+            entry.level = (minLevel or 0) > level and minLevel or nil
+        end
+    end
+    return entries
 end
 
 --[[ BG:EvaluateConsumable(candidate, who, profiles)

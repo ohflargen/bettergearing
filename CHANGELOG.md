@@ -1,5 +1,13 @@
 # BetterGearing
 
+## Unreleased
+
+- **Armor kits, scopes and more** in the Enchants view, listed with the Enchanting enchants under each slot they would improve, with their profession's icon: items from Leatherworking, Tailoring, Engineering and Blacksmithing that permanently improve a worn item (armor kits, scopes, and spellthreads if Forever has them). Found from the items' own text, so new ones such as Forever's Forceful (attack power) and Mystic (spell power) kits are picked up too.
+- Enchants already on gear are read when written with a name, such as "Reinforced (+8 Armor)".
+- **One-handers and off hands while you hold a two-hander** are judged as a pair with the best partner in your bags, against the two-hander, and the tooltip names that partner. Before, a one-hander was compared with the whole two-hander on its own, and an off hand wasn't judged at all.
+- The game's own shift-comparison for a one-hander while you hold a two-hander now shows the bag item it pairs it with ("Equipped With") right next to the item you are looking at, with the "Equipped With" tab over both, instead of on the far side of your two-hander.
+- `/bgear debug [item]` also shows how an item's enchant and "Use:" text are read.
+
 ## v0.6.0
 
 - **Enchants view** in the BetterGearing window (enchanting icon at its top right): enchants that would beat the one already on each piece of gear they wear, by slot, with what is on it now and how much better each one is. Weapon damage enchants are counted as DPS for that weapon's speed.
