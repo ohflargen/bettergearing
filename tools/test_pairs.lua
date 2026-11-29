@@ -53,6 +53,21 @@ bag = { "scepter" }
 r = BG:Compare("orb", profile, who)
 Check("Orb paired with the scepter from the bags: " .. tostring(r.delta), r.partner == items.scepter and r.partnerHand == "main" and r.upgrade == true)
 
+-- Measured against the best pair already in the bags, not the two-hander alone: an off hand
+-- doesn't get the credit for a good one-hander in the bags.
+items.blankOrb = { link = "blankOrb", name = "Stave Without Stats", equipLoc = "INVTYPE_HOLDABLE", stats = {}, minLevel = 0 }
+bag = { "scepter", "orb" }
+r = BG:Compare("blankOrb", profile, who)
+Check("Stat-less off hand is no upgrade over scepter + orb: " .. tostring(r.delta), r.delta < 0 and not r.better)
+r = BG:Compare("bigOrb", profile, who)
+local orbGain = BG:Score(items.bigOrb, profile) - BG:Score(items.orb, profile)
+Check(string.format("Better off hand gains only its edge over the orb: %.2f vs %.2f", r.delta, orbGain),
+    math.abs(r.delta - orbGain) < 0.001 and r.better)
+Check("Its stat changes are against the orb, not the staff: spi " .. tostring(r.diffs.spi), r.diffs.spi == 3 and r.diffs.heal == 0)
+-- The scepter itself can't be its own baseline: still judged against the staff, with the orb.
+r = BG:Compare("scepter", profile, who)
+Check("Scepter in the bags still shows its pair's gain over the staff", r.partner == items.orb and r.better)
+
 -- Not wearing a two-hander: nothing changes.
 worn = { [16] = "scepter" }
 r = BG:Compare("bigOrb", profile, who)

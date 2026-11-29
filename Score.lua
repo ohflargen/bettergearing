@@ -284,9 +284,26 @@ local function FitsOffHand(loc, profile, who)
     return loc == "INVTYPE_HOLDABLE" or loc == "INVTYPE_SHIELD"
 end
 
--- While a two-hander is worn, a one-hander or off hand only replaces it together with a partner
--- for the other hand. Pairs the item with the best partner in the bags that can be used now:
--- returns { delta, base, diffs, partner = info }, or nil when there is no two-hander or partner.
+-- Bag items that could go in a hand right now (loaded, usable, level reached), except `link`.
+local function UsableBagHands(link, who)
+    local list = {}
+    for _, other in ipairs(who.BagLinks()) do
+        local item = other ~= link and BG:GetItem(other)
+        if item and not item.notGear and not item.unusable and not item.needsTraining
+            and (item.minLevel or 0) <= (who.level or 1) then
+            list[#list + 1] = item
+        end
+    end
+    return list
+end
+
+--[[ While a two-hander is worn, a one-hander or off hand only replaces it together with a partner
+    for the other hand. Pairs the item with the best partner in the bags that can be used now, and
+    measures that pair against the best they already have: the two-hander, or a pair they could make
+    from their bags without this item (otherwise any off hand would get the credit for a good
+    one-hander in the bags, and the other way round).
+    Returns { delta, base, diffs, partner = info, partnerHand, against = { info... } }, or nil when
+    there is no two-hander or partner. ]]
 local function TwoHandPair(info, link, profile, who)
     if not who.BagLinks then
         return nil
@@ -300,23 +317,36 @@ local function TwoHandPair(info, link, profile, who)
     if not asMain and not asOff then
         return nil
     end
-    local itemScore, mainScore = BG:Score(info, profile), BG:Score(main, profile)
+    local hands = UsableBagHands(link, who)
+
+    -- What they have now: the two-hander, or the best pair from the bags alone.
+    local base, against = BG:Score(main, profile), { main }
+    for _, first in ipairs(hands) do
+        if MAIN_HAND_LOCS[first.equipLoc] then
+            for _, second in ipairs(hands) do
+                if second ~= first and FitsOffHand(second.equipLoc, profile, who) then
+                    local score = BG:Score(first, profile) + BG:Score(second, profile)
+                    if score > base then
+                        base, against = score, { first, second }
+                    end
+                end
+            end
+        end
+    end
+
+    local itemScore = BG:Score(info, profile)
     local best
-    for _, other in ipairs(who.BagLinks()) do
-        local partner = other ~= link and BG:GetItem(other)
-        if partner and not partner.notGear and not partner.unusable and not partner.needsTraining
-            and (partner.minLevel or 0) <= (who.level or 1) then
-            -- Which hand the partner would go in (off hand first when either works).
-            local hand
-            if asMain and FitsOffHand(partner.equipLoc, profile, who) then
-                hand = "off"
-            elseif asOff and MAIN_HAND_LOCS[partner.equipLoc] then
-                hand = "main"
-            end
-            local delta = hand and itemScore + BG:Score(partner, profile) - mainScore
-            if delta and (not best or delta > best.delta) then
-                best = { delta = delta, base = mainScore, partner = partner, partnerHand = hand }
-            end
+    for _, partner in ipairs(hands) do
+        -- Which hand the partner would go in (off hand first when either works).
+        local hand
+        if asMain and FitsOffHand(partner.equipLoc, profile, who) then
+            hand = "off"
+        elseif asOff and MAIN_HAND_LOCS[partner.equipLoc] then
+            hand = "main"
+        end
+        local delta = hand and itemScore + BG:Score(partner, profile) - base
+        if delta and (not best or delta > best.delta) then
+            best = { delta = delta, base = base, partner = partner, partnerHand = hand, against = against }
         end
     end
     if best then
@@ -326,8 +356,10 @@ local function TwoHandPair(info, link, profile, who)
                 diffs[stat] = (diffs[stat] or 0) + value
             end
         end
-        for stat, value in pairs(main.stats) do
-            diffs[stat] = (diffs[stat] or 0) - value
+        for _, source in ipairs(against) do
+            for stat, value in pairs(source.stats) do
+                diffs[stat] = (diffs[stat] or 0) - value
+            end
         end
         best.diffs = diffs
     end

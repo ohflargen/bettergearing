@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: while you hold a two-hander, a one-hander or off hand is now measured against the best you already have: the two-hander, or the best pair from your bags. Before, it was measured against the two-hander alone, so any off hand, even one with no stats, got the credit for a good one-hander in your bags.
 - **Auction House view** (coin icon) in the BetterGearing window: with the Auction House open, the weapons and armor listed there that would be upgrades, by slot, best first, with the lowest buyout. Filters: required level (default: their level plus or minus 1) and a maximum price in gold. Click a row to open the item in the Auction House. Works for your other characters too, through "Upgrades for".
 - Fixed: the shift-comparison for a one-hander while you hold a two-hander didn't work on Forever: the bag item it pairs with still sat on the far side with its "Equipped With" tab. It now shows the worn two-hander first, then the bag item, then the item you are looking at, without flickering while Shift is held.
 - Fixed: rows in the Crafted gear and Dungeon drops views never showed their second line's source text (who knows the recipe, which boss or quest it comes from).
