@@ -31,7 +31,7 @@ Each profile gives every stat a weight: how much one point of that stat is worth
 The tooltip turns that into a verdict:
 
 - **upgrade +X / worse -X**: the item's score minus the score of what it would replace. For rings, trinkets and one-handers that can go in two slots, it is compared against whichever slot gains the most.
-- **Two-handers** are compared against your main hand and off hand together. While you hold a two-hander, a one-hander or off hand is compared as a pair with the best partner for the other hand in your bags (usable now), and the tooltip names it ("with Nightglow Concoction in off hand"). Without a partner, a one-hander is compared with the two-hander alone and an off hand can't be judged.
+- **Two-handers** are compared against your main hand and off hand together. While you hold a two-hander, a one-hander or off hand is compared as a pair with the best partner for the other hand in your bags (usable now), and the tooltip names it ("with Nightglow Concoction in off hand"). The pair is measured against the best you already have: the two-hander, or the best pair your bags already make without the item. Without a partner, a one-hander is compared with the two-hander alone and an off hand can't be judged.
 - **The percentage**: that difference against the total score of all your worn gear, so a small gain over a nearly worthless starter item is not shown as +200%.
 - **about the same**: less than 0.1 worse and not enough better to count (more than 0.1, and more than 1% of what it replaces).
 - **equipped**: you are already wearing this item (another copy counts too).

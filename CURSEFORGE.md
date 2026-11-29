@@ -1,15 +1,16 @@
 <!-- Summary field (under 256 characters), paste into the project's Summary, not the description:
-Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows for the spec you play, plus crafting help: see which recipes are upgrades for you, your alts, or any player you inspect.
+Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows for the spec you play, plus a window that finds upgrades in recipes, enchants, dungeon drops and the Auction House, for you, your alts or anyone you inspect.
 -->
 
-**Spec-aware gear upgrade advice for World of Warcraft: Forever.** A lightweight Pawn replacement that scores gear only for the spec you are actually playing, detected from your talents. It also tells crafters which of their recipes are upgrades for themselves, their alts, or anyone they inspect.
+**Spec-aware gear upgrade advice for World of Warcraft: Forever.** A lightweight Pawn replacement that scores gear only for the spec you are actually playing, detected from your talents. It also finds your next upgrades: which recipes, enchants, dungeon drops and Auction House listings would improve your gear, your alts' gear, or the gear of anyone you inspect.
 
 ## Features
 
 - **Tooltip verdict on every piece of gear**: upgrade, worse, about the same, or equipped, with the stat changes that decided it and the gain as a percentage of your whole kit.
-- **Staff or one-hander and off hand?** A two-hander is weighed against both hands together, and while you hold one, a one-hander or off hand is weighed together with the best partner in your bags, named in the tooltip.
+- **Staff or one-hander and off hand?** A two-hander is weighed against both hands together. While you hold one, a one-hander or off hand is weighed together with the best partner in your bags, named in the tooltip, against the best you already have: the two-hander, or the best pair your bags already make.
 - **Upgrade arrows** on Bagnon bag slots, quest rewards, and recipes in the profession window.
-- **Crafting help**: see at a glance which recipes are worth making, and for whom (see below).
+- **The BetterGearing window** lists upgrades in five views: crafted gear, enchants, food and elixirs, dungeon drops, and the Auction House (see below).
+- **Crafting help**: see at a glance which recipes are worth making, and for whom.
 - **Sensible rules**: items you can't equip, and items whose stats are mostly wasted on your spec (spell power on a hunter), are never suggested.
 - **Tunable stat weights** for every class and spec, editable in game with `/bgear`.
 
@@ -64,7 +65,7 @@ Both follow **Showing:** like crafted gear, so you can see what you can make, wh
 
 ## Finding dungeon upgrades
 
-The last view: click the **skull icon** at the window's top right (the hammer goes back to crafted gear). With the **DungeonJournal** addon installed, it lists every dungeon boss drop, trash drop and dungeon quest reward that would be an upgrade, grouped by dungeon from lowest to highest. Dungeons still too high to run start folded, so you see what you can do now; click one to look ahead.
+Click the **skull icon** at the window's top right (the hammer goes back to crafted gear). With the **DungeonJournal** addon installed, it lists every dungeon boss drop, trash drop and dungeon quest reward that would be an upgrade, grouped by dungeon from lowest to highest. Dungeons still too high to run start folded, so you see what you can do now; click one to look ahead.
 
 For yourself, click the BetterGearing icon on your character window (or type `/bgear find`). Click the name at the top to switch to any of your characters.
 
@@ -73,6 +74,8 @@ The views are kept apart on purpose: show someone what you can craft or enchant 
 ## Shopping the Auction House
 
 At the Auction House, open the BetterGearing window and click the **coin icon**. It searches the Auction House for weapons and armor around your level (your level plus or minus 1, which you can change) and lists the ones that would be upgrades, by slot, best first, with the lowest buyout. Set a **Max price** in gold to skip anything too expensive. Click a row and the Auction House opens that item, ready to buy. Switch "Upgrades for" to one of your other characters to shop for an alt.
+
+Random-suffix items ("Prairie Ring of the Owl") are judged by the stats of their own suffix, and listings with only a bid (no buyout) are skipped.
 
 ## Supported specs
 
