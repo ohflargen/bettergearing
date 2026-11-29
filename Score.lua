@@ -349,7 +349,7 @@ function BG:Compare(link, profile, who)
     who = who or self:PlayerWho()
     local info = self:GetItem(link)
     if not info then
-        return { pending = true }
+        return { pending = true, why = "item data not loaded" }
     end
     if info.notGear then
         return { reason = "notgear" }
@@ -370,7 +370,7 @@ function BG:Compare(link, profile, who)
 
     local options, blocked = ReplaceOptions(info, profile, who)
     if blocked == "pending" then
-        return { pending = true }
+        return { pending = true, why = "worn weapon data not loaded" }
     end
     local pair = TwoHandPair(info, link, profile, who)
     if not options and not pair then
@@ -391,7 +391,7 @@ function BG:Compare(link, profile, who)
         for _, slot in ipairs(slots) do
             local equipped = Equipped(slot, who)
             if equipped == nil then
-                return { pending = true }
+                return { pending = true, why = "worn item in slot " .. slot .. " not loaded" }
             end
             if equipped then
                 if equipped.link == link then

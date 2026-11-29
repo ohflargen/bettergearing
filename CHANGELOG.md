@@ -1,12 +1,13 @@
 # BetterGearing
 
-## Unreleased
+## v0.7.0
 
 - **Armor kits, scopes and more** in the Enchants view, listed with the Enchanting enchants under each slot they would improve, with their profession's icon: items from Leatherworking, Tailoring, Engineering and Blacksmithing that permanently improve a worn item (armor kits, scopes, and spellthreads if Forever has them). Found from the items' own text, so new ones such as Forever's Forceful (attack power) and Mystic (spell power) kits are picked up too.
 - Enchants already on gear are read when written with a name, such as "Reinforced (+8 Armor)".
 - **One-handers and off hands while you hold a two-hander** are judged as a pair with the best partner in your bags, against the two-hander, and the tooltip names that partner. Before, a one-hander was compared with the whole two-hander on its own, and an off hand wasn't judged at all.
-- The game's own shift-comparison for a one-hander while you hold a two-hander now shows the bag item it pairs it with ("Equipped With") right next to the item you are looking at, with the "Equipped With" tab over both, instead of on the far side of your two-hander.
-- `/bgear debug [item]` also shows how an item's enchant and "Use:" text are read.
+- The game's own shift-comparison for a one-hander while you hold a two-hander now puts the bag item it pairs it with right next to the item you are looking at, without the "Equipped With" tab that made it look equipped.
+- Fixed: bag items shown through Bagnon could lose their BetterGearing tooltip lines, because Forever rebuilds those tooltips without the usual tooltip hooks.
+- `/bgear debug [item]` also shows how an item's enchant and "Use:" text are read. For troubleshooting, `/run BetterGearing.debug = true` makes tooltips report in chat why an item got no BetterGearing line.
 
 ## v0.6.0
 
