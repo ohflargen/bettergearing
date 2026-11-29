@@ -162,44 +162,103 @@ local function HasPoint(frame, wanted)
     return false
 end
 
-local function GroupPairedTooltips(manager, primaryShown, secondaryShown)
-    local hovered = manager.tooltip
+--[[ Is this a paired comparison (a two-hander worn, plus the bag item the hovered one would pair
+    with)? The retail manager says so in compareInfo.method; otherwise, the second tooltip shows a
+    compare header while the first one holds a two-hander. ]]
+local function IsPaired(primary, secondary)
+    local manager = TooltipComparisonManager
+    local Method = Enum.TooltipComparisonMethod or {}
+    local method = manager and manager.compareInfo and manager.compareInfo.method
+    if method ~= nil and Method.WithBagMainHandItem ~= nil then
+        return method == Method.WithBagMainHandItem or method == Method.WithBagOffHandItem, method
+    end
+    if not (secondary.CompareHeader and secondary.CompareHeader:IsShown()) then
+        return false, method
+    end
+    local _, link = primary:GetItem()
+    local equipLoc = link and select(9, ((C_Item and C_Item.GetItemInfo) or GetItemInfo)(link))
+    return equipLoc == "INVTYPE_2HWEAPON", method
+end
+
+local lastTrace
+
+--[[ Returns true when done (or nothing to do), false when the tooltips have no position yet so
+    which side they are on can't be told. ]]
+local function GroupPairedTooltips(hovered)
     local shopping = hovered and hovered.shoppingTooltips
     local primary, secondary = shopping and shopping[1], shopping and shopping[2]
-    if not primary or not secondary then
-        return
+    if not primary or not secondary or not hovered:IsShown() then
+        return true
     end
-    local Method = Enum.TooltipComparisonMethod or {}
-    local method = manager.compareInfo and manager.compareInfo.method
-    if not (primaryShown and secondaryShown and method ~= nil
-        and (method == Method.WithBagMainHandItem or method == Method.WithBagOffHandItem)) then
-        return
+    local primaryShown, secondaryShown = primary:IsShown(), secondary:IsShown()
+    local paired, method = false, nil
+    if primaryShown and secondaryShown then
+        paired, method = IsPaired(primary, secondary)
+    end
+    local primaryLeft, hoveredLeft = primary:GetLeft(), hovered:GetLeft()
+    local onLeft = primaryShown and primaryLeft and hoveredLeft and primaryLeft < hoveredLeft
+    if BG.debug then
+        -- Only when it changes: the game redoes the comparison several times a second.
+        local trace = string.format("compare: shown %s/%s, method %s, paired %s, left %s, primary RIGHT %s",
+            tostring(primaryShown), tostring(secondaryShown), tostring(method), tostring(paired),
+            tostring(onLeft), tostring(HasPoint(primary, "RIGHT")))
+        if trace ~= lastTrace then
+            lastTrace = trace
+            BG:Print(trace)
+        end
+    end
+    if not paired then
+        return true
+    end
+    if not primaryLeft or not hoveredLeft then
+        return false
     end
     if secondary.CompareHeader then
         secondary.CompareHeader:Hide()     -- the game shows it again for the next comparison
     end
-    -- The game anchors the two-hander's RIGHT to the hovered tooltip when it goes on the left:
-    -- [partner][two-hander][hovered]. Make it [two-hander][partner][hovered]. On the right side
-    -- the game already shows [hovered][partner][two-hander].
-    if HasPoint(primary, "RIGHT") then
-        local side = manager.anchorFrame or hovered
-        if side.IsEmbedded then
-            side = side:GetParent():GetParent()
-        end
+    -- On the left side the game shows [partner][two-hander][hovered].
+    -- Make it [two-hander][partner][hovered]: the worn item first, the two bag items together.
+    -- On the right side the game already shows [hovered][partner][two-hander].
+    if onLeft then
         secondary:ClearAllPoints()
-        secondary:SetPoint("TOP", manager.anchorFrame or hovered, 0, 0)
-        secondary:SetPoint("RIGHT", side, "LEFT")
+        secondary:SetPoint("TOPRIGHT", hovered, "TOPLEFT")
         primary:ClearAllPoints()
         primary:SetPoint("TOPRIGHT", secondary, "TOPLEFT")
+    end
+    return true
+end
+
+local function TryGroup(hovered)
+    local ok, result = pcall(GroupPairedTooltips, hovered)
+    if not ok and BG.debug then
+        BG:Print(result)
+    end
+    return not ok or result
+end
+
+--[[ Right after the game has placed the comparison tooltips, in the same frame, so the game's
+    own order never shows (it redoes the comparison several times a second while Shift is
+    held). Only when the tooltips have no position yet, try again on the next frame. ]]
+local function AfterCompare(tooltip)
+    local hovered = tooltip
+    if hovered and hovered.IsEmbedded and hovered:GetParent() then
+        hovered = hovered:GetParent():GetParent() or hovered
+    end
+    if not TryGroup(hovered) then
+        C_Timer.After(0, function()
+            TryGroup(hovered)
+        end)
     end
 end
 
 if TooltipComparisonManager and TooltipComparisonManager.AnchorShoppingTooltips then
-    hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", function(manager, primaryShown, secondaryShown)
-        local ok, err = pcall(GroupPairedTooltips, manager, primaryShown, secondaryShown)
-        if not ok and BG.debug then
-            BG:Print(err)
-        end
+    hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", function(manager)
+        AfterCompare(manager.tooltip)
+    end)
+end
+if GameTooltip_ShowCompareItem then
+    hooksecurefunc("GameTooltip_ShowCompareItem", function(tooltip)
+        AfterCompare(tooltip or GameTooltip)
     end)
 end
 

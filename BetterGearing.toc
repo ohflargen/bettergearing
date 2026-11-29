@@ -22,6 +22,7 @@ RecipeData.lua
 Recipes.lua
 Enchants.lua
 Sources.lua
+Auction.lua
 Finder.lua
 Crafting.lua
 Inspect.lua

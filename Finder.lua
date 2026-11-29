@@ -6,12 +6,14 @@
 --   consumables: food and elixirs whose buff suits their spec (Enchants.lua), food then elixirs
 --   dungeons : dungeon drops and dungeon quest rewards from DungeonJournal (Sources.lua), grouped by
 --              dungeon, lowest first; dungeons still too high for them start folded
+--   auction  : Auction House listings within a level range and price limit (Auction.lua), by slot;
+--              searching needs the Auction House open
 -- Opened by the small icon in the character and inspect windows' title bars (Inspect.lua), or /bgear find.
 local _, BG = ...
 
 local WIDTH, HEIGHT = 420, 540
 local ROW_HEIGHT = 30
-local LIST_TOP = 78
+local LIST_TOP = 84             -- room for the Auction House view's filter bar below the view icons
 local RENDER_INTERVAL = 0.25    -- while checking items, redraw at most this often
 
 local MODES = {
@@ -44,8 +46,31 @@ local MODES = {
         tip = "Dungeon drops and quest rewards that would be upgrades (from DungeonJournal).",
         hint = "Boss drops, trash drops and quest rewards, wearable now or within 5 levels. From DungeonJournal.",
     },
+    auction = {
+        title = "BetterGearing - Auction House",
+        icon = "Interface\\Icons\\INV_Misc_Coin_02",
+        tipTitle = "Auction House",
+        tip = "Auction House listings that would be upgrades, within a level range and price limit, by slot. Searching needs the Auction House open.",
+        noun = { "slot", "slots" },
+    },
 }
-local MODE_ORDER = { "craft", "enchants", "consumables", "dungeons" }
+local MODE_ORDER = { "craft", "enchants", "consumables", "dungeons", "auction" }
+
+-- Auction House groups (slots) in the order of the character window.
+local AUCTION_SLOT_ORDER = {
+    INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CLOAK = 4, INVTYPE_CHEST = 5,
+    INVTYPE_ROBE = 5, INVTYPE_WRIST = 6, INVTYPE_HAND = 7, INVTYPE_WAIST = 8, INVTYPE_LEGS = 9,
+    INVTYPE_FEET = 10, INVTYPE_FINGER = 11, INVTYPE_TRINKET = 12, INVTYPE_2HWEAPON = 13,
+    INVTYPE_WEAPON = 14, INVTYPE_WEAPONMAINHAND = 15, INVTYPE_WEAPONOFFHAND = 16, INVTYPE_SHIELD = 17,
+    INVTYPE_HOLDABLE = 18, INVTYPE_RANGED = 19, INVTYPE_RANGEDRIGHT = 19, INVTYPE_THROWN = 19,
+    INVTYPE_RELIC = 20,
+}
+
+--[[ The Auction House view's search: the listings found (candidates for BG:ScanItems), for which
+    level range, and how the search is going. levels = { min, max, desc } (desc = whose they are:
+    a new target starts from their level +-1). state: "idle", "searching", "done" or "failed". ]]
+local auction = { state = "idle", found = 0 }
+local levels
 
 -- Enchant groups in the order of the character window's slots.
 local SLOT_ORDER = { Head = 1, Shoulder = 2, Back = 3, Chest = 4, Wrist = 5, Hands = 6, Legs = 7, Feet = 8,
@@ -195,6 +220,14 @@ local function GroupsOf(entry)
         return { { name = entry.slotLabel, from = from, suffix = " |cff999999(" .. now .. ")|r" } }
     elseif mode == "consumables" then
         return { { name = candidate.profession == "Cooking" and "Food" or "Elixirs", from = CraftSourceText(candidate) } }
+    elseif mode == "auction" then
+        local _, _, equipLoc = ItemInfo(entry.link)
+        local from = candidate.price and BG:MoneyText(candidate.price) or ""
+        if candidate.quantity and candidate.quantity > 1 then
+            from = from .. " (" .. candidate.quantity .. " listed)"
+        end
+        return { { name = equipLoc and _G[equipLoc] or "Other", from = from,
+            order = AUCTION_SLOT_ORDER[equipLoc] } }
     end
     local perDungeon, order = {}, {}
     for _, source in ipairs(candidate.sources or {}) do
@@ -219,6 +252,8 @@ local function GroupInfo(name)
         return { icon = MODES.enchants.icon }
     elseif mode == "consumables" then
         return { icon = KIND_ICONS[name] }
+    elseif mode == "auction" then
+        return { icon = MODES.auction.icon }
     end
     return BG:DungeonInfo(name) or {}
 end
@@ -236,6 +271,12 @@ local function GroupBefore(a, b)
         return a.name < b.name
     elseif mode == "consumables" then
         return a.name == "Food" and b.name ~= "Food"
+    elseif mode == "auction" then
+        local aOrder, bOrder = a.order or 99, b.order or 99
+        if aOrder ~= bOrder then
+            return aOrder < bOrder
+        end
+        return a.name < b.name
     elseif mode == "craft" then
         if a.mine ~= b.mine then
             return a.mine
@@ -257,7 +298,7 @@ local function BuildLines()
             local group = byName[membership.name]
             if not group then
                 group = { name = membership.name, info = GroupInfo(membership.name), items = {}, mine = false,
-                    suffix = membership.suffix }
+                    suffix = membership.suffix, order = membership.order }
                 byName[membership.name] = group
                 groups[#groups + 1] = group
             end
@@ -333,17 +374,46 @@ local function MessageAndStatus(groups)
         return "Dungeon drops come from the DungeonJournal addon (ForeverDungeonJournal). Install and enable it to use this view.", ""
     end
     local noun = MODES[mode].noun or (craft and { "profession", "professions" } or { "dungeon", "dungeons" })
+    if mode == "auction" then
+        if auction.state == "searching" then
+            return "Searching the Auction House...",
+                auction.found > 0 and string.format("%d items found so far...", auction.found) or ""
+        end
+        if auction.state == "failed" and #results == 0 then
+            return auction.failure or "The Auction House search failed.", ""
+        end
+        if auction.state == "idle" and #results == 0 then
+            if not BG:AuctionOpen() then
+                return "Open the Auction House to search it for upgrades for " .. name .. ".", ""
+            end
+            return "Set the levels and price above, then click Search.", ""
+        end
+    end
     local status = ""
     if scanning then
         status = string.format("Checking: %d of %d...", checked, total)
     elseif #results > 0 then
         status = string.format("%d %s in %d %s.", #results, #results == 1 and "upgrade" or "upgrades", groups,
             groups == 1 and noun[1] or noun[2])
-        status = status .. " Shift-click to link."
+        if mode == "auction" then
+            status = status .. (BG:AuctionOpen() and " Click to find in the Auction House." or " Auction House closed.")
+        else
+            status = status .. " Shift-click to link."
+        end
     end
     if #results == 0 then
         if scanning then
             return "Checking...", status
+        end
+        if mode == "auction" then
+            local count = #(auction.candidates or {})
+            local range = string.format("levels %d to %d%s", levels and levels.min or 0, levels and levels.max or 0,
+                BetterGearingDB.auctionMaxPrice and " within your price limit" or "")
+            if count == 0 then
+                return "No weapons or armor with a buyout are listed for " .. range .. ".", status
+            end
+            return string.format("None of the %d %s for %s are upgrades for %s.", count,
+                count == 1 and "item listed" or "items listed", range, name), status
         end
         if MODES[mode].none then
             local message = string.format(MODES[mode].none, name)
@@ -367,7 +437,8 @@ local function RowLook(entry)
     end
     local name, quality, equipLoc, icon = ItemInfo(entry.link)
     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-    local slot = Mode() ~= "consumables" and equipLoc and _G[equipLoc] or ""
+    -- (the Auction House view's groups are slots already)
+    local slot = Mode() ~= "consumables" and Mode() ~= "auction" and equipLoc and _G[equipLoc] or ""
     local candidate = entry.candidate
     if Mode() == "enchants" and candidate and candidate.item then
         -- Armor kits and the like, among the enchants: show which profession makes them.
@@ -402,8 +473,10 @@ function Render()
             row.icon:SetPoint("LEFT", 14, 0)
             row.name:SetFontObject("GameFontHighlightSmall")
             row.name:SetText(color .. name .. "|r")
-            local parts = {}
-            for _, part in ipairs({ slot, line.effect, line.from }) do
+            -- (not ipairs: it would stop at a missing effect and drop the price or source after it)
+            local parts, all = {}, { slot, line.effect, line.from }
+            for index = 1, 3 do
+                local part = all[index]
                 if part and part ~= "" then
                     parts[#parts + 1] = part
                 end
@@ -476,6 +549,89 @@ local function FitText(button, text, maxWidth)
     button:SetWidth(math.min(label:GetStringWidth(), maxWidth) + 18)
 end
 
+--[[ The Auction House view ]]
+
+-- The level range for the target shown: their level +-1 until you change it.
+local function AuctionLevels()
+    if not levels or not BG:SameTarget(levels.desc, target) then
+        local level = who and who.level or UnitLevel("player") or 1
+        levels = { min = math.max(1, level - 1), max = level + 1, desc = target }
+    end
+    return levels
+end
+
+-- Score the listings found against the target's gear, keeping those within the price limit.
+local function ScoreAuctions(keepScroll)
+    keepUntilDone = keepScroll and #results > 0
+    if not keepUntilDone then
+        results = {}
+    end
+    BG:ResetSuffixReport()
+    local candidates = BG:AuctionCandidates(auction.raw, BetterGearingDB.auctionMaxPrice)
+    auction.candidates = candidates
+    -- Items above their level count up to the top of the range ("at 21").
+    local lookahead = math.max(0, levels.max - (who.level or 1))
+    BG:ScanItems(candidates, who, profiles, function(list, done, nowChecked, nowTotal)
+        OnScan(list, done, nowChecked, nowTotal)
+        -- Suffixes whose link couldn't be worked out: look up a listing of each, then score again.
+        if done and window:IsShown() and Mode() == "auction" then
+            BG:LookUpSuffixes(function(found)
+                if found > 0 and window:IsShown() and Mode() == "auction" then
+                    ScoreAuctions(true)
+                end
+            end)
+        end
+    end, function(candidate, w, p)
+        return BG:EvaluateAuction(candidate, w, p, lookahead)
+    end)
+end
+
+local function SearchAuctions()
+    local range = AuctionLevels()
+    BG:StopScan()
+    results, scanning = {}, false
+    auction.state, auction.found, auction.failure = "searching", 0, nil
+    local started = BG:SearchAuctions(range.min, range.max, function(found, failure)
+        if failure then
+            auction.state, auction.failure = "failed", failure
+        else
+            auction.state, auction.raw = "done", found
+            auction.searched = { min = range.min, max = range.max }
+        end
+        if window and window:IsShown() and Mode() == "auction" then
+            if not failure then
+                ScoreAuctions()
+            end
+            Render()
+        end
+    end, function(count)
+        auction.found = count
+        if window and window:IsShown() and GetTime() - lastRender >= RENDER_INTERVAL then
+            Render()
+        end
+    end)
+    if not started then
+        auction.state = "idle"
+    end
+end
+
+-- Fill the Auction House view: score what was found for this level range, or search.
+local function StartAuction(keepScroll)
+    local range = AuctionLevels()
+    window.auctionBar:Update()
+    if auction.state == "searching" then
+        return
+    end
+    local searched = auction.searched
+    if auction.raw and searched and searched.min == range.min and searched.max == range.max then
+        ScoreAuctions(keepScroll)
+    elseif BG:AuctionOpen() then
+        SearchAuctions()
+    else
+        auction.state, results = "idle", {}
+    end
+end
+
 -- (Re)fill the window for the current target and view. keepScroll: a refresh of the same list.
 function Start(keepScroll)
     local label
@@ -488,7 +644,11 @@ function Start(keepScroll)
     window.title:SetText(MODES[mode].title)
     FitText(window.target, "Upgrades for " .. (label or "?"), WIDTH - 50 - #MODE_ORDER * 30)
     UpdateModeButtons()
-    if mode ~= "dungeons" then
+    window.auctionBar:SetShown(mode == "auction")
+    if mode == "auction" then
+        window.hint:Hide()
+        window.scope:Hide()
+    elseif mode ~= "dungeons" then
         window.hint:Hide()
         FitText(window.scope, "Showing: " .. ScopeLabel(), WIDTH - 40)
         window.scope:Show()
@@ -524,6 +684,8 @@ function Start(keepScroll)
         elseif mode == "consumables" then
             BG:ScanItems(BG:ConsumableCandidates(Scope()), who, profiles, OnScan,
                 function(candidate, w, p) return BG:EvaluateConsumable(candidate, w, p) end)
+        elseif mode == "auction" then
+            StartAuction(keepScroll)
         else
             BG:ScanDungeons(who, profiles, OnScan)
         end
@@ -665,6 +827,28 @@ local function CreateRow(index)
             GameTooltip:SetSpellByID(line.entry.spell)
         elseif line.entry then
             GameTooltip:SetHyperlink(line.entry.link)
+        end
+        if line.entry then
+            -- The row's "Known by ..." is cut off when several characters know the recipe.
+            local candidate = line.entry.candidate
+            local known = {}
+            if candidate and candidate.mine then
+                known[1] = "you"
+            end
+            for _, name in ipairs(candidate and candidate.crafters or {}) do
+                known[#known + 1] = name
+            end
+            if #known > 0 then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Known by " .. table.concat(known, ", "), 0.25, 1, 0.25, true)
+            end
+            if Mode() == "auction" and candidate and candidate.price then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Lowest buyout: " .. BG:MoneyText(candidate.price), 1, 1, 1)
+                if BG:AuctionOpen() then
+                    GameTooltip:AddLine("Click to find it in the Auction House.", 0.25, 1, 0.25)
+                end
+            end
         else
             GameTooltip:AddLine(line.group.name)
             if TooHigh(line.group) then
@@ -684,6 +868,8 @@ local function CreateRow(index)
             local link = RowLink(line.entry)
             if link and IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
                 HandleModifiedItemClick(link)
+            elseif Mode() == "auction" and line.entry.candidate then
+                BG:ShowAuction(line.entry.candidate.browseResult)
             end
         else
             collapsed[line.group.name] = not IsFolded(line.group)
@@ -721,6 +907,103 @@ local function CreateModeButton(key, index)
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
     modeButtons[key] = button
+end
+
+--[[ The Auction House view's filters: "Levels [19] to [21]  Max price [  ] g  [Search]".
+    Enter in a box applies it (searching again only when the levels changed); Search always
+    searches again, for listings that changed since. ]]
+local function CreateAuctionBar()
+    local bar = CreateFrame("Frame", nil, window)
+    bar:SetHeight(22)
+    bar:Hide()
+
+    local function Label(text, anchor, x)
+        local label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetText(text)
+        if anchor then
+            label:SetPoint("LEFT", anchor, "RIGHT", x, 0)
+        else
+            label:SetPoint("LEFT", 0, 0)
+        end
+        return label
+    end
+
+    local function Box(anchor, width, letters)
+        local box = CreateFrame("EditBox", nil, bar, "InputBoxTemplate")
+        box:SetSize(width, 18)
+        box:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
+        box:SetAutoFocus(false)
+        box:SetNumeric(true)
+        box:SetMaxLetters(letters)
+        box:SetJustifyH("CENTER")
+        return box
+    end
+
+    local function Apply()
+        local range = AuctionLevels()
+        local low = tonumber(bar.minBox:GetText()) or range.min
+        local high = tonumber(bar.maxBox:GetText()) or range.max
+        low, high = math.max(1, math.min(low, high)), math.max(1, math.max(low, high))
+        range.min, range.max = low, high
+        local gold = tonumber(bar.priceBox:GetText())
+        BetterGearingDB.auctionMaxPrice = gold and gold > 0 and gold * 10000 or nil
+        bar.minBox:ClearFocus()
+        bar.maxBox:ClearFocus()
+        bar.priceBox:ClearFocus()
+    end
+
+    local levelsLabel = Label("Levels")
+    bar.minBox = Box(levelsLabel, 28, 2)
+    local toLabel = Label("to", bar.minBox, 4)
+    bar.maxBox = Box(toLabel, 28, 2)
+    local priceLabel = Label("Max price", bar.maxBox, 12)
+    bar.priceBox = Box(priceLabel, 52, 6)
+    Label("g", bar.priceBox, 3)
+
+    bar.search = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+    bar.search:SetSize(70, 20)
+    bar.search:SetPoint("RIGHT", 0, 0)
+    bar.search:SetText("Search")
+    bar.search:SetScript("OnClick", function()
+        Apply()
+        BG:StopAuctionSearch()
+        auction.state, auction.searched = "idle", nil
+        Start()
+    end)
+    bar.search:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:AddLine("Search the Auction House")
+        GameTooltip:AddLine(BG:AuctionOpen() and "Weapons and armor needing a level in this range, with a buyout. Leave Max price empty for no limit."
+            or "Open the Auction House first.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    bar.search:SetScript("OnLeave", GameTooltip_Hide)
+
+    for _, box in ipairs({ bar.minBox, bar.maxBox, bar.priceBox }) do
+        box:SetScript("OnEnterPressed", function()
+            Apply()
+            Start()
+        end)
+        box:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            bar:Update()
+        end)
+    end
+
+    function bar:Update()
+        local range = AuctionLevels()
+        local price = BetterGearingDB.auctionMaxPrice
+        for box, text in pairs({ [self.minBox] = range.min, [self.maxBox] = range.max,
+            [self.priceBox] = price and math.floor(price / 10000) or "" }) do
+            if not box:HasFocus() then
+                box:SetText(tostring(text))
+                box:SetCursorPosition(0)
+            end
+        end
+        self.search:SetEnabled(BG:AuctionOpen())
+    end
+
+    return bar
 end
 
 local function Build()
@@ -764,6 +1047,10 @@ local function Build()
         CreateModeButton(key, index)
     end
 
+    window.auctionBar = CreateAuctionBar()
+    window.auctionBar:SetPoint("TOPLEFT", 16, -58)
+    window.auctionBar:SetPoint("RIGHT", -14, 0)
+
     window.hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     window.hint:SetPoint("TOPLEFT", 16, -58)
     window.hint:SetPoint("RIGHT", -16, 0)
@@ -786,6 +1073,10 @@ local function Build()
 
     window:SetScript("OnHide", function()
         BG:StopScan()
+        if auction.state == "searching" then
+            BG:StopAuctionSearch()
+            auction.state = "idle"
+        end
         scanning, keepUntilDone = false, false
         Toggled()
     end)
@@ -878,6 +1169,24 @@ function BG:ToggleFinder()
         self:OpenFinder()
     end
 end
+
+-- The Auction House opened (listings may have changed since the last visit: search again) or
+-- closed (keep showing what was found, but there is nothing to click through to).
+BG:OnAuctionToggled(function()
+    if not (window and window:IsShown() and Mode() == "auction") then
+        return
+    end
+    if BG:AuctionOpen() then
+        auction.state, auction.searched = "idle", nil
+        Start()
+    else
+        if auction.state == "searching" then
+            auction.state = "idle"
+        end
+        window.auctionBar:Update()
+        Render()
+    end
+end)
 
 -- Gear, spec, weights or recipes changed: fill the lists again, after things settle.
 local pendingRestart = false

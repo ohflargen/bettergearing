@@ -1,5 +1,12 @@
 # BetterGearing
 
+## Unreleased
+
+- **Auction House view** (coin icon) in the BetterGearing window: with the Auction House open, the weapons and armor listed there that would be upgrades, by slot, best first, with the lowest buyout. Filters: required level (default: their level plus or minus 1) and a maximum price in gold. Click a row to open the item in the Auction House. Works for your other characters too, through "Upgrades for".
+- Fixed: the shift-comparison for a one-hander while you hold a two-hander didn't work on Forever: the bag item it pairs with still sat on the far side with its "Equipped With" tab. It now shows the worn two-hander first, then the bag item, then the item you are looking at, without flickering while Shift is held.
+- Fixed: rows in the Crafted gear and Dungeon drops views never showed their second line's source text (who knows the recipe, which boss or quest it comes from).
+- Hovering a row in the BetterGearing window lists every character who knows the recipe. The row itself cuts the list short when there are several.
+
 ## v0.7.0
 
 - **Armor kits, scopes and more** in the Enchants view, listed with the Enchanting enchants under each slot they would improve, with their profession's icon: items from Leatherworking, Tailoring, Engineering and Blacksmithing that permanently improve a worn item (armor kits, scopes, and spellthreads if Forever has them). Found from the items' own text, so new ones such as Forever's Forceful (attack power) and Mystic (spell power) kits are picked up too.

@@ -70,6 +70,10 @@ For yourself, click the BetterGearing icon on your character window (or type `/b
 
 The views are kept apart on purpose: show someone what you can craft or enchant for them, and plan your own dungeon runs separately.
 
+## Shopping the Auction House
+
+At the Auction House, open the BetterGearing window and click the **coin icon**. It searches the Auction House for weapons and armor around your level (your level plus or minus 1, which you can change) and lists the ones that would be upgrades, by slot, best first, with the lowest buyout. Set a **Max price** in gold to skip anything too expensive. Click a row and the Auction House opens that item, ready to buy. Switch "Upgrades for" to one of your other characters to shop for an alt.
+
 ## Supported specs
 
 Every class and talent tree has a profile. Protection warriors get separate tanking and solo profiles, chosen automatically by whether you are in a group, and feral druids get cat and bear profiles.
@@ -86,7 +90,7 @@ Every class and talent tree has a profile. Protection warriors get separate tank
 | `/bgear view target [spec]` | Inspect your target and judge items for them |
 | `/bgear view <class> [spec]` | Show item scores for any spec |
 | `/bgear view off` | Go back to judging items for yourself |
-| `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops) |
+| `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops, Auction House) |
 
 ## Notes
 

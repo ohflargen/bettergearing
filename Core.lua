@@ -131,6 +131,9 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:ResetWeights(profile.key)
             BG:Print(profile.label .. " weights reset to defaults.")
         end
+    elseif cmd == "ah" then
+        -- /bgear ah <part of a name> : how the Auction House view sees matching listings
+        BG:DebugAuction(rest)
     elseif cmd == "debug" then
         -- /bgear debug [item link]  : dump the parsed stats of an item
         local link = input:match("(|c.-|h|r)")
