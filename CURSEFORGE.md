@@ -73,7 +73,7 @@ The views are kept apart on purpose: show someone what you can craft or enchant 
 
 ## Shopping the Auction House
 
-At the Auction House, open the BetterGearing window and click the **coin icon**. It searches the Auction House for weapons and armor around your level (your level plus or minus 1, which you can change) and lists the ones that would be upgrades, by slot, best first, with the lowest buyout. Set a **Max price** in gold to skip anything too expensive. Click a row and the Auction House opens that item, ready to buy. Switch "Upgrades for" to one of your other characters to shop for an alt.
+At the Auction House, click the **BetterGearing icon** next to the Auction House window's close button (or open the BetterGearing window and click the **coin icon**). It searches the Auction House for weapons and armor around your level (your level plus or minus 1, which you can change) and lists the ones that would be upgrades, by slot, best first, with the lowest buyout. Set a **Max price** in gold to skip anything too expensive. Click a row and the Auction House opens that item, ready to buy. Switch "Upgrades for" to one of your other characters to shop for an alt.
 
 Random-suffix items ("Prairie Ring of the Owl") are judged by the stats of their own suffix, and listings with only a bid (no buyout) are skipped.
 

@@ -149,6 +149,11 @@ function BG:FinderTarget()
     return window and window:IsShown() and target or nil
 end
 
+-- The view the window shows, or opens with: "craft", "enchants", "consumables", "dungeons", "auction".
+function BG:FinderMode()
+    return Mode()
+end
+
 local function ItemInfo(link)
     local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local name, _, quality, _, _, _, _, _, equipLoc, icon = GetInfo(link)
@@ -1117,11 +1122,11 @@ local function PlaceBeside(frame)
     window:SetPoint("TOPLEFT", frame, "TOPRIGHT", outer - frame:GetRight() + 4, 0)
 end
 
---[[ BG:OpenFinder(desc, besideFrame), both optional.
+--[[ BG:OpenFinder(desc, besideFrame, mode), all optional.
     Show the window for desc ({ me = true }, { char = key } or { inspect = snapshot }; default: the
-    last one shown), beside besideFrame unless you have dragged the window somewhere yourself.
-    It closes along with besideFrame. ]]
-function BG:OpenFinder(desc, besideFrame)
+    last one shown), beside besideFrame unless you have dragged the window somewhere yourself,
+    in view mode (default: the last one shown). It closes along with besideFrame. ]]
+function BG:OpenFinder(desc, besideFrame, mode)
     if not window then
         Build()
     end
@@ -1129,6 +1134,9 @@ function BG:OpenFinder(desc, besideFrame)
         collapsed = {}      -- folds follow the character's level, so start over for someone else
     end
     target = desc or target
+    if MODES[mode] then
+        BetterGearingDB.finderMode = mode
+    end
     host = besideFrame
     if besideFrame then
         if not window.moved then

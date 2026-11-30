@@ -1,5 +1,9 @@
 # BetterGearing
 
+## v0.8.1
+
+- The Auction House window has the BetterGearing icon next to its close button too. It opens the BetterGearing window beside it, straight in the Auction House view, and is lit while that view is showing.
+
 ## v0.8.0
 
 - Fixed: while you hold a two-hander, a one-hander or off hand is now measured against the best you already have: the two-hander, or the best pair from your bags. Before, it was measured against the two-hander alone, so any off hand, even one with no stats, got the credit for a good one-hander in your bags.

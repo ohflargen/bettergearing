@@ -1,6 +1,7 @@
 -- BetterGearing: a small icon in the title bars of the character window and the inspect window,
 -- next to the close button. It opens the BetterGearing window (Finder.lua) beside that window,
 -- for you or for the player you inspect; a second click closes it. Lit while it is open for them.
+-- The Auction House window gets one too, which opens the BetterGearing window in its Auction House view.
 local _, BG = ...
 
 local ICON = "Interface\\AddOns\\BetterGearing\\Icon"
@@ -22,10 +23,19 @@ local function Lift(button, frame, close)
     button:SetFrameLevel(level + 2)
 end
 
---[[ MakeButton(frame, closeButton, GetTarget, tooltip)
+--[[ MakeButton(frame, closeButton, GetTarget, tooltip, mode)
     GetTarget() returns the target description for the window (see BG:ResolveTarget), or nil plus
-    a message when there is no one to show. ]]
-local function MakeButton(frame, close, GetTarget, tooltip)
+    a message when there is no one to show. With mode, the button opens the window in that view
+    and is lit while the window shows that view (for anyone); without, it keeps the window's view
+    and is lit while the window shows its target. ]]
+local function MakeButton(frame, close, GetTarget, tooltip, mode)
+    local function Shows(desc)
+        if mode then
+            return BG:FinderTarget() ~= nil and BG:FinderMode() == mode
+        end
+        return desc ~= nil and BG:FinderShows(desc)
+    end
+
     local button = CreateFrame("Button", nil, frame)
     button:SetSize(18, 18)
     if close then
@@ -48,8 +58,7 @@ local function MakeButton(frame, close, GetTarget, tooltip)
             return
         end
         Lift(button, frame, close)
-        local desc = GetTarget()
-        local on = desc ~= nil and BG:FinderShows(desc)
+        local on = Shows(GetTarget())
         button.icon:SetDesaturated(not on)
         button.icon:SetAlpha(on and 1 or 0.85)
         button.glow:SetShown(on)
@@ -63,13 +72,13 @@ local function MakeButton(frame, close, GetTarget, tooltip)
             end
             return
         end
-        if BG:FinderShows(desc) then
+        if Shows(desc) then
             BG:CloseFinder()
         else
             if desc.inspect then
                 BG:RememberInspect(desc.inspect)
             end
-            BG:OpenFinder(desc, frame)
+            BG:OpenFinder(desc, frame, mode)
         end
     end)
     button:SetScript("OnEnter", function(self)
@@ -182,14 +191,31 @@ local function BuildCharacter()
     return true
 end
 
--- Blizzard_InspectUI loads on demand, the first time you inspect someone.
+--[[ Auction House window: opens the window in its Auction House view, for whoever it shows now
+     (you when it is closed). ]]
+
+local auctionButton
+local function BuildAuction()
+    local ahFrame = _G.AuctionHouseFrame
+    if auctionButton or not ahFrame then
+        return auctionButton ~= nil
+    end
+    auctionButton = MakeButton(ahFrame, ahFrame.CloseButton or _G.AuctionHouseFrameCloseButton, function()
+        return BG:FinderTarget() or { me = true }
+    end, "Show which Auction House listings would be upgrades for you or your other characters.", "auction")
+    return true
+end
+
+-- Blizzard_InspectUI loads on demand, the first time you inspect someone, and
+-- Blizzard_AuctionHouseUI the first time you visit the Auction House.
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self)
     local okInspect, inspectDone = pcall(BuildInspect)
     local okCharacter, characterDone = pcall(BuildCharacter)
-    if okInspect and inspectDone and okCharacter and characterDone then
+    local okAuction, auctionDone = pcall(BuildAuction)
+    if okInspect and inspectDone and okCharacter and characterDone and okAuction and auctionDone then
         self:UnregisterAllEvents()
     end
 end)
