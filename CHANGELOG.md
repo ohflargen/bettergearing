@@ -1,5 +1,15 @@
 # BetterGearing
 
+## v0.9.0
+
+- **Gear swap window** (`/bgear gear`, or "Gear swap" at the bottom of the BetterGearing window), with one-click swaps:
+  - **Fishing gear**: your fishing pole and the best fishing item per slot from your bags; the same button swaps back (`/bgear fish`).
+  - **Best gear for** a profile of your class: the highest-scoring item you can use for each slot, from your bags and what you wear, with two-handers weighed against main hand and off hand pairs and Unique rings and trinkets worn once (`/bgear best [profile]`).
+  - **Gear sets**: save what you wear under a name, wear it again or delete it with a click (`/bgear save`, `wear`, `delete <name>`, `/bgear sets`). Saved per character.
+- Swaps go one slot at a time, each checked, with a summary in chat. They wait for combat to end, and don't start when your bags lack the free slots they need.
+- **Spec button** in the stat weights window (`/bgear`): pick the spec to score gear for, or "From talents" to follow your talent points. Handy before you have talent points, when every character starts out in its class's default spec. Saved per character, the same as `/bgear spec`.
+- **Profession trainers** show the same upgrade arrows as the profession window on recipes you haven't learned yet (dimmed with a level when it's an upgrade soon, "equipped" when you wear it), and hovering a recipe adds the upgrade verdict for the item it makes.
+
 ## v0.8.1
 
 - The Auction House window has the BetterGearing icon next to its close button too. It opens the BetterGearing window beside it, straight in the Auction House view, and is lit while that view is showing.

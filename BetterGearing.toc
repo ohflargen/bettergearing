@@ -25,5 +25,8 @@ Sources.lua
 Auction.lua
 Finder.lua
 Crafting.lua
+Trainer.lua
 Inspect.lua
 Tune.lua
+GearSwap.lua
+GearWindow.lua

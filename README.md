@@ -4,9 +4,9 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
 
 ## What it does
 
-- **Scores gear for your current spec**, detected from your talent points.
+- **Scores gear for your current spec**, detected from your talent points. The **Spec** button in the tuning window (`/bgear`) picks one instead, for example before you have talent points, and "From talents" goes back to detecting it.
 - **Tooltip verdict** on every piece of gear: upgrade, worse, about the same, or equipped, with the stat changes that decided it.
-- **Upgrade arrows** on Bagnon bag slots, on quest reward buttons, and after recipe names in the profession window. Recipes for an item you already wear show "equipped" instead, and a dimmed arrow with a level number marks a recipe that becomes an upgrade at that level (up to 5 levels ahead).
+- **Upgrade arrows** on Bagnon bag slots, on quest reward buttons, and after recipe names in the profession window. Recipes for an item you already wear show "equipped" instead, and a dimmed arrow with a level number marks a recipe that becomes an upgrade at that level (up to 5 levels ahead). Profession trainers get the same marks on the recipes they teach, and hovering one there adds the verdict for the item it makes, so you can pick which recipes to train while leveling a profession.
   - Green: an upgrade for your active profile.
   - Orange: an upgrade only for your other profile (for example a tanking piece while you are solo).
 - **Sanity rules before scoring**: items you cannot equip, and items whose stats are mostly wasted on your spec (spell power on a hunter), are never suggested.
@@ -22,6 +22,11 @@ Spec-aware gear upgrade advice for World of Warcraft: Forever. A replacement for
   - **Auction House** (coin icon): with the Auction House open, weapons and armor listed there that would be upgrades, grouped by slot, best first, with the lowest buyout. "Levels" sets the required-level range searched, by default their level plus or minus 1 (items above their level show "at 21"); "Max price" in gold drops anything dearer (empty: no limit). Listings with only a bid are left out. Press Enter in a box to apply it, or Search to look again for new listings. Click a row to open that item in the Auction House, ready to buy. It works for your other characters too, so you can shop for an alt.
 
   Click "Upgrades for" at the top to switch to any of your characters or the last player you inspected, or to pick an inspected player's spec (remembered per player). Hover a row for the item, shift-click to link it in chat. Crafted gear, Enchants and Consumables all follow "Showing:" (this character's recipes, your characters', or all), so open your Enchanting, Cooking and Alchemy windows once on each character too.
+- **Gear swap window** (`/bgear gear`, or "Gear swap" at the bottom of the BetterGearing window), for the character you are logged in on:
+  - **Fishing gear**: puts on your fishing pole and the item with the highest fishing bonus for each slot, from your bags. The same button (now "Swap back") puts back what they replaced.
+  - **Best gear for** a profile of your class (click to pick, right-click to go back): equips the highest-scoring item you can use now for each slot, from your bags and what you wear. A two-hander is weighed against the best main hand and off hand pair; rings and trinkets are the best two, never two copies of a Unique one. Shield tanks only get one-handers and shields.
+  - **Gear sets**: type a name and click Save to remember what you wear (saved per character); click a set to wear it again, or its x to delete it. Slots that were empty when you saved are left as they are.
+  - Items are swapped one slot at a time and each swap is checked; anything that couldn't be swapped is named in chat, with a short summary of what changed. In combat the swap waits until combat ends. A swap that would need more free bag slots than you have doesn't start. Equipping an item that binds asks you first, as usual.
 - **Upgrade percentages** are measured against everything you wear, not just the item being replaced, so a small gain over a starter item is not shown as +200%.
 
 ## How scoring works
@@ -107,6 +112,13 @@ luajit tools/test_pairs.lua
 | `/bgear view <class> [spec]` | Also show item scores for any spec, such as `mage arcane` |
 | `/bgear view off` | Stop previewing |
 | `/bgear find` | Open or close the BetterGearing window (crafted gear, enchants, consumables, dungeon drops, Auction House) |
+| `/bgear gear` | Open or close the gear swap window |
+| `/bgear fish` | Put on your fishing gear, or put back what it replaced |
+| `/bgear best [profile]` | Equip the best gear for a profile, such as `holy` or `tank` (default: the one picked in the gear swap window, else the active one) |
+| `/bgear save <name>` | Save what you wear as a gear set |
+| `/bgear wear <name>` | Wear a saved gear set |
+| `/bgear delete <name>` | Delete a saved gear set |
+| `/bgear sets` | List your saved gear sets |
 | `/bgear set <stat> <value>` | Change one weight on the active profile |
 | `/bgear reset` | Reset the active profile to default weights |
 | `/bgear debug [item link]` | List the stats read from an item, and how its enchant and "Use:" text are read |

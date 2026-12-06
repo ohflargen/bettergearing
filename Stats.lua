@@ -92,6 +92,11 @@ local function ReadLines(link)
     return lines
 end
 
+-- The same tooltip lines for other files (GearSwap.lua reads "Unique" and fishing bonuses from them).
+function BG:TooltipLines(link)
+    return link and ReadLines(link)
+end
+
 --[[ Line patterns (matched against lowercased text) ]]--
 
 local N = "([%d%.]+)"

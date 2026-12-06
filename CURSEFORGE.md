@@ -8,11 +8,12 @@ Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows
 
 - **Tooltip verdict on every piece of gear**: upgrade, worse, about the same, or equipped, with the stat changes that decided it and the gain as a percentage of your whole kit.
 - **Staff or one-hander and off hand?** A two-hander is weighed against both hands together. While you hold one, a one-hander or off hand is weighed together with the best partner in your bags, named in the tooltip, against the best you already have: the two-hander, or the best pair your bags already make.
-- **Upgrade arrows** on Bagnon bag slots, quest rewards, and recipes in the profession window.
+- **Upgrade arrows** on Bagnon bag slots, quest rewards, recipes in the profession window, and recipes you haven't learned yet at a profession trainer.
+- **Gear swap window** (`/bgear gear`): one click for your fishing gear and back, the best gear in your bags for any profile of your class, and saved gear sets.
 - **The BetterGearing window** lists upgrades in five views: crafted gear, enchants, food and elixirs, dungeon drops, and the Auction House (see below).
 - **Crafting help**: see at a glance which recipes are worth making, and for whom.
 - **Sensible rules**: items you can't equip, and items whose stats are mostly wasted on your spec (spell power on a hunter), are never suggested.
-- **Tunable stat weights** for every class and spec, editable in game with `/bgear`.
+- **Tunable stat weights** for every class and spec, editable in game with `/bgear`. Its **Spec** button picks the spec to score for, handy before you have talent points.
 
 ## Using it while crafting
 
@@ -27,6 +28,8 @@ Open any profession window. Every recipe that makes gear gets a mark right after
 | Nothing | Not an upgrade, or not gear |
 
 Hover a recipe's result for the full verdict: how much better it is, as a percentage of your gear, and which stats changed.
+
+Profession trainers get the same marks on the recipes they teach, so you can see which ones are worth training while you level the profession. Hover one for its verdict.
 
 ### Crafting for your alts
 

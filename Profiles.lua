@@ -514,6 +514,44 @@ function BG:SpecExists(specId)
     return classData and classData.specs[specId] ~= nil
 end
 
+-- Your class's specs in talent-tab order: list of { id, label }.
+function BG:ClassSpecs()
+    local classData = self.SPECS[PlayerClass()]
+    local list = {}
+    for _, specId in ipairs(classData and classData.tabs or {}) do
+        local spec = classData.specs[specId]
+        if spec then
+            list[#list + 1] = { id = specId, label = spec.label or specId }
+        end
+    end
+    return list
+end
+
+-- Label of one of your class's specs ("Protection"), or the ID when it has none.
+function BG:SpecLabel(specId)
+    local classData = self.SPECS[PlayerClass()]
+    local spec = classData and specId and classData.specs[specId]
+    return spec and spec.label or tostring(specId)
+end
+
+--[[ BG:SetSpec(specId) -> true when set. nil or "auto" goes back to reading your talents.
+    Saved per character; used by /bgear spec and the tuning window's Spec button. ]]
+function BG:SetSpec(specId)
+    specId = type(specId) == "string" and specId:lower() or specId
+    if specId == nil or specId == "" or specId == "auto" then
+        BetterGearingCharDB.spec = nil
+        self:Print("spec is detected from talents again (" .. self:SpecLabel((self:GetSpec())) .. ").")
+    elseif self:SpecExists(specId) then
+        BetterGearingCharDB.spec = specId
+        self:Print("spec set to " .. self:SpecLabel(specId) .. ".")
+    else
+        self:Print("unknown spec. Available for your class: " .. self:ListSpecs())
+        return false
+    end
+    self:Changed()
+    return true
+end
+
 function BG:ListSpecs()
     local classData = self.SPECS[PlayerClass()]
     local names = {}

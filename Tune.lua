@@ -10,17 +10,40 @@ local function FormatWeight(value)
     return text
 end
 
+-- Text of the Spec button: "Spec: Protection", or "Spec: Retribution (talents)" when read from talents.
+local function SpecText()
+    local specId, how = BG:GetSpec()
+    local text = "Spec: " .. BG:SpecLabel(specId)
+    if how ~= "forced" then
+        text = text .. " |cffaaaaaa(talents)|r"
+    end
+    return text
+end
+
 local function RefreshRows()
-    if not window or not shownProfile then
+    if not window then
+        return
+    end
+    window.specButton:SetText(SpecText())
+    -- After a spec change, show the new spec's active profile.
+    local profiles = BG:GetProfiles()
+    if not tContains(profiles, shownProfile) then
+        shownProfile = BG:GetActiveProfile()
+    end
+    if not shownProfile then
+        window.profileButton:SetText("No profile for this spec")
+        window.status:SetText("")
         return
     end
     window.profileButton:SetText(shownProfile.label)
     local active = BG:GetActiveProfile()
-    window.status:SetText(shownProfile == active and "|cff40ff40Active profile|r" or "|cffaaaaaaNot active right now|r")
+    window.status:SetText(shownProfile == active and "|cff40ff40Active|r" or "|cffaaaaaaNot active|r")
     for _, row in ipairs(rows) do
         local value = BG:GetWeight(shownProfile, row.stat)
-        row.box:SetText(FormatWeight(value))
-        row.box:SetCursorPosition(0)
+        if not row.box:HasFocus() then   -- don't overwrite a weight being typed
+            row.box:SetText(FormatWeight(value))
+            row.box:SetCursorPosition(0)
+        end
         if BG:IsOverridden(shownProfile, row.stat) then
             row.label:SetTextColor(1, 0.82, 0)      -- changed from default
         elseif value == 0 then
@@ -39,6 +62,41 @@ local function Commit(row)
     RefreshRows()
 end
 
+local function OpenSpecMenu(button)
+    local forced = BetterGearingCharDB and BetterGearingCharDB.spec
+    local specs = BG:ClassSpecs()
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(button, function(_, root)
+            root:CreateTitle("Score gear for")
+            local fromTalents = BG:SpecLabel((BG:SpecFromTalents(select(2, UnitClass("player")))))
+            root:CreateRadio("From talents (" .. fromTalents .. ")",
+                function() return BetterGearingCharDB.spec == nil end,
+                function()
+                    BG:SetSpec(nil)
+                    return MenuResponse and MenuResponse.Close
+                end)
+            root:CreateDivider()
+            for _, spec in ipairs(specs) do
+                root:CreateRadio(spec.label,
+                    function() return BetterGearingCharDB.spec == spec.id end,
+                    function()
+                        BG:SetSpec(spec.id)
+                        return MenuResponse and MenuResponse.Close
+                    end)
+            end
+        end)
+        return
+    end
+    -- No menu system: step from talents through each spec and back.
+    local nextIndex = 1
+    for index, spec in ipairs(specs) do
+        if spec.id == forced then
+            nextIndex = index + 1
+        end
+    end
+    BG:SetSpec(specs[nextIndex] and specs[nextIndex].id or nil)
+end
+
 local function Build()
     window = CreateFrame("Frame", "BetterGearingTuneFrame", UIParent, "BasicFrameTemplateWithInset")
     window:SetSize(470, 540)
@@ -55,9 +113,23 @@ local function Build()
     title:SetPoint("TOP", 0, -5)
     title:SetText("BetterGearing - stat weights")
 
+    local specButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    specButton:SetSize(170, 24)
+    specButton:SetPoint("TOPLEFT", 16, -34)
+    specButton:SetScript("OnClick", OpenSpecMenu)
+    specButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:AddLine("Spec to score gear for")
+        GameTooltip:AddLine("Click to pick a spec, or \"From talents\" to follow your talent points. "
+            .. "Saved for this character.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    specButton:SetScript("OnLeave", GameTooltip_Hide)
+    window.specButton = specButton
+
     local profileButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-    profileButton:SetSize(240, 24)
-    profileButton:SetPoint("TOPLEFT", 16, -34)
+    profileButton:SetSize(150, 24)
+    profileButton:SetPoint("LEFT", specButton, "RIGHT", 6, 0)
     profileButton:SetScript("OnClick", function()
         -- Cycle through the profiles of the current spec.
         local profiles = BG:GetProfiles()
@@ -132,6 +204,13 @@ local function Build()
 
     window:SetScript("OnShow", RefreshRows)
 end
+
+-- A spec change from the Spec button, /bgear spec or new talent points: show it.
+BG:OnChanged(function()
+    if window and window:IsShown() then
+        RefreshRows()
+    end
+end)
 
 function BG:ToggleTuneWindow()
     local profiles = self:GetProfiles()

@@ -28,6 +28,8 @@ local function InitDB()
     -- BetterGearingCharDB.spec        : manual spec override (nil = detect from talents)
     -- BetterGearingCharDB.profileMode : "auto" or a profile id such as "tank" / "solo"
     -- BetterGearingCharDB.preview     : nil, { char = "Name-Realm" } or { class = "MAGE", spec = "arcane" }
+    -- BetterGearingCharDB.gearSets    : saved gear sets, BetterGearingCharDB.fishing: what fishing gear replaced,
+    --                                   BetterGearingCharDB.gearProfile: profile "Best gear" equips for (GearSwap.lua)
     BetterGearingCharDB.profileMode = BetterGearingCharDB.profileMode or "auto"
 end
 
@@ -74,7 +76,8 @@ SLASH_BETTERGEARING2 = "/bettergearing"
 SlashCmdList["BETTERGEARING"] = function(input)
     local cmd, rest = strtrim(input or ""):match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
-    rest = (rest or ""):lower()
+    local raw = rest or ""      -- as typed, for gear set names
+    rest = raw:lower()
 
     if cmd == "" or cmd == "tune" then
         BG:ToggleTuneWindow()
@@ -90,16 +93,7 @@ SlashCmdList["BETTERGEARING"] = function(input)
         local hooked, seen, arrows = BG:BagStatus()
         BG:Print("Bagnon hook: " .. (hooked and "installed" or "|cffff4040NOT installed|r") .. "; item buttons seen: " .. seen .. "; arrows showing: " .. arrows)
     elseif cmd == "spec" then
-        if rest == "" or rest == "auto" then
-            BetterGearingCharDB.spec = nil
-            BG:Print("spec is detected from talents again.")
-        elseif BG:SpecExists(rest) then
-            BetterGearingCharDB.spec = rest
-            BG:Print("spec forced to " .. rest .. ".")
-        else
-            BG:Print("unknown spec. Available for your class: " .. BG:ListSpecs())
-        end
-        BG:Changed()
+        BG:SetSpec(rest)
     elseif cmd == "profile" then
         if rest == "" or rest == "auto" then
             BetterGearingCharDB.profileMode = "auto"
@@ -111,6 +105,11 @@ SlashCmdList["BETTERGEARING"] = function(input)
         BG:Changed()
     elseif cmd == "find" or cmd == "dungeons" then
         BG:ToggleFinder()
+    elseif cmd == "gear" then
+        BG:ToggleGearWindow()
+    elseif cmd == "fish" or cmd == "fishing" or cmd == "best" or cmd == "save" or cmd == "wear"
+        or cmd == "equip" or cmd == "delete" or cmd == "sets" then
+        BG:GearCommand(cmd, raw)
     elseif cmd == "view" then
         BG:PreviewCommand(rest)
     elseif cmd == "set" then
@@ -165,6 +164,6 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:Print("    -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800no stats understood|r"))
         end
     else
-        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), set <stat> <value>, reset, debug [link]")
+        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, debug [link]")
     end
 end

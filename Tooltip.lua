@@ -313,6 +313,8 @@ local SETTERS = {
     SetQuestLogItem = function(kind, index) return GetQuestLogItemLink and GetQuestLogItemLink(kind, index) end,
     SetMerchantItem = function(index) return GetMerchantItemLink and GetMerchantItemLink(index) end,
     SetLootItem = function(slot) return GetLootSlotLink and GetLootSlotLink(slot) end,
+    -- A trainer's recipe shows the recipe spell; judge the item it makes (Trainer.lua).
+    SetTrainerService = function(index) return BG.TrainerServiceLink and BG:TrainerServiceLink(index) end,
 }
 
 for name in pairs(WATCHED) do
