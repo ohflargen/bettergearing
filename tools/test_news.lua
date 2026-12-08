@@ -80,3 +80,4 @@ version = "v0.11.0-beta1"
 Check("Beta version parsed, opens nothing new past 0.10.0", not Run(false, "0.10.0", nil, false))
 
 print(failed == 0 and "all passed" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)

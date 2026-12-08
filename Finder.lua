@@ -480,8 +480,8 @@ function Render()
             row.name:SetText(color .. name .. "|r")
             -- (not ipairs: it would stop at a missing effect and drop the price or source after it)
             local parts, all = {}, { slot, line.effect, line.from }
-            for index = 1, 3 do
-                local part = all[index]
+            for i = 1, 3 do
+                local part = all[i]
                 if part and part ~= "" then
                     parts[#parts + 1] = part
                 end

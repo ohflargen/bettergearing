@@ -50,3 +50,4 @@ Check("Shield is a prot upgrade, shown as the other spec's: " .. tostring(best a
 Check("Turn off", BG:SetCompareSpec("off") == true and BG:GetCompareSpec() == nil and #BG:GetProfiles() == 1)
 
 print(failed == 0 and "all passed" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)

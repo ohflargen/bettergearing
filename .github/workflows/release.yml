@@ -1,4 +1,5 @@
 # Package the addon and upload it to CurseForge (and a GitHub release) when a version tag is pushed.
+# The offline tests and luacheck (test.yml) run first; if they fail, nothing is uploaded.
 name: Release
 
 on:
@@ -7,7 +8,11 @@ on:
       - "v*"
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write   # lets the packager create the GitHub release

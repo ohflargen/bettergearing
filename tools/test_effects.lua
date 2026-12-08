@@ -58,3 +58,4 @@ for _, case in ipairs(cases) do
     if not ok then failed = failed + 1 end
 end
 print(failed == 0 and "all passed" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)

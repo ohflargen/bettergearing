@@ -11,6 +11,7 @@ optional-dependencies:
 ignore:
   - .github
   - .gitignore
+  - .luacheckrc
   - .pkgmeta
   - CURSEFORGE.md
   - gallery

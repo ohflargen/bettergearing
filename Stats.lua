@@ -498,7 +498,7 @@ function BG:GetItem(link)
                     table.insert(info.unparsed, text)
                 end
             end
-        elseif lower:find("^set: ") or lower:find("^use: ") or lower:find("^chance on hit: ") or lower:find("^%(%d+%) set") then
+        elseif lower:find("^set: ") or lower:find("^use: ") or lower:find("^chance on hit: ") or lower:find("^%(%d+%) set") then -- luacheck: ignore 542
             -- not scored
         elseif line.enchant then
             -- Enchants are not scored with the item, so an enchanted equipped item is compared
