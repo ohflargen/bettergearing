@@ -6,6 +6,7 @@ manual-changelog:
 
 optional-dependencies:
   - bagnon
+  - dungeonjournal
 
 ignore:
   - .github
