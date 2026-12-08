@@ -723,6 +723,31 @@ local function OpenTargetMenu(owner)
                 return MenuResponse and MenuResponse.Close
             end)
         end
+        -- Yourself: a second spec to list upgrades for as well (in orange, with its name).
+        if target.me then
+            local main = BG:GetSpec()
+            local _, classFile = UnitClass("player")
+            local others = {}
+            for _, spec in ipairs(BG:ClassSpecs()) do
+                if spec.id ~= main and #BG:ProfilesFor(classFile, spec.id) > 0 then
+                    others[#others + 1] = spec
+                end
+            end
+            if #others > 0 then
+                root:CreateDivider()
+                root:CreateTitle("|cffff8c1aSecondary|r")
+                root:CreateRadio("Nothing else", function() return BG:GetCompareSpec() == nil end, function()
+                    BG:SetCompareSpec(nil)
+                    return MenuResponse and MenuResponse.Close
+                end)
+                for _, spec in ipairs(others) do
+                    root:CreateRadio(spec.label, function() return BG:GetCompareSpec() == spec.id end, function()
+                        BG:SetCompareSpec(spec.id)
+                        return MenuResponse and MenuResponse.Close
+                    end)
+                end
+            end
+        end
         -- An inspected player's spec: their talents can't always be read, and say nothing about
         -- tank vs damage gear. Your pick is remembered for that player.
         local snap = target.inspect

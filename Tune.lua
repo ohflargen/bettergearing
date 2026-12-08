@@ -14,7 +14,10 @@ end
 local function SpecText()
     local specId, how = BG:GetSpec()
     local text = "Spec: " .. BG:SpecLabel(specId)
-    if how ~= "forced" then
+    local compare = BG:GetCompareSpec()
+    if compare then
+        text = text .. " |cffff8c1a+ " .. BG:SpecLabel(compare) .. "|r"
+    elseif how ~= "forced" then
         text = text .. " |cffaaaaaa(talents)|r"
     end
     return text
@@ -76,6 +79,7 @@ local function OpenSpecMenu(button)
                     return MenuResponse and MenuResponse.Close
                 end)
             root:CreateDivider()
+            root:CreateTitle("|cff33ff99Active|r")
             for _, spec in ipairs(specs) do
                 root:CreateRadio(spec.label,
                     function() return BetterGearingCharDB.spec == spec.id end,
@@ -83,6 +87,26 @@ local function OpenSpecMenu(button)
                         BG:SetSpec(spec.id)
                         return MenuResponse and MenuResponse.Close
                     end)
+            end
+            -- A second spec judged alongside: tooltips show both, upgrade lists include its upgrades.
+            root:CreateDivider()
+            root:CreateTitle("|cffff8c1aSecondary|r")
+            root:CreateRadio("Nothing else",
+                function() return BG:GetCompareSpec() == nil end,
+                function()
+                    BG:SetCompareSpec(nil)
+                    return MenuResponse and MenuResponse.Close
+                end)
+            local main = BG:GetSpec()
+            for _, spec in ipairs(specs) do
+                if spec.id ~= main and #BG:ProfilesFor(select(2, UnitClass("player")), spec.id) > 0 then
+                    root:CreateRadio(spec.label,
+                        function() return BG:GetCompareSpec() == spec.id end,
+                        function()
+                            BG:SetCompareSpec(spec.id)
+                            return MenuResponse and MenuResponse.Close
+                        end)
+                end
             end
         end)
         return
@@ -114,7 +138,7 @@ local function Build()
     title:SetText("BetterGearing - stat weights")
 
     local specButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-    specButton:SetSize(170, 24)
+    specButton:SetSize(210, 24)
     specButton:SetPoint("TOPLEFT", 16, -34)
     specButton:SetScript("OnClick", OpenSpecMenu)
     specButton:SetScript("OnEnter", function(self)
@@ -122,6 +146,8 @@ local function Build()
         GameTooltip:AddLine("Spec to score gear for")
         GameTooltip:AddLine("Click to pick a spec, or \"From talents\" to follow your talent points. "
             .. "Saved for this character.", 1, 1, 1, true)
+        GameTooltip:AddLine("\"Secondary\" judges gear for a second spec too: tooltips show both verdicts, "
+            .. "and upgrades only it gains from are listed in orange.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     specButton:SetScript("OnLeave", GameTooltip_Hide)

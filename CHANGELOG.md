@@ -1,5 +1,13 @@
 # BetterGearing
 
+## v0.10.0
+
+- **Compare a second spec** (prot and ret on one paladin): pick it under "Secondary" in the Spec button's menu (`/bgear`), in the BetterGearing window's "Upgrades for" menu, or with `/bgear compare <spec|off>`. Tooltips show the verdict for both specs. The upgrade lists (crafted gear, dungeon drops, Auction House) and the recipe and bag arrows count both too, with upgrades that only the second spec gains from in orange, labeled with its name. Gear is still scored for your main spec first. Saved per character.
+- **What's new panel**: opens once after logging in on a new install, with what BetterGearing does, and after updates that add features, with what's new. Once per account, never in combat. A checkbox turns it off; `/bgear news` opens it any time.
+- Tooltip verdicts name each profile in its class's color, mark the compared spec "(secondary)" in orange, and right-align the stat changes under each verdict.
+- Fixed: arrows for an upgrade only for your other profile (or compared spec) were a darker green instead of orange, in the bags, quest rewards, profession window and trainers.
+- Fixed: the Spec button and `/bgear spec` messages showed the spec wrongly ("nil protection") because two functions shared a name.
+
 ## v0.9.0
 
 - **Gear swap window** (`/bgear gear`, or "Gear swap" at the bottom of the BetterGearing window), with one-click swaps:

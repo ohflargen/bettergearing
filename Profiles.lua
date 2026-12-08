@@ -496,6 +496,7 @@ for classFile, classData in pairs(BG.SPECS) do
     for specId, spec in pairs(classData.specs) do
         for _, profile in ipairs(spec.profiles) do
             profile.key = classFile .. ":" .. specId .. ":" .. profile.id
+            profile.class, profile.spec = classFile, specId
             profile.short = profile.short or profile.label
             if profile.school and not profile.schools then
                 profile.schools = { [profile.school] = 1 }
@@ -626,9 +627,62 @@ function BG:SpecFromTalents(classFile, inspect)
     return classData.default, "default"
 end
 
--- All profiles for the current spec (empty table when the spec has none yet).
-function BG:GetProfiles()
+--[[ A second spec to judge gear for as well (prot and ret on one paladin): its profiles come after
+    the main spec's, so tooltips show both verdicts and upgrade lists mark those only it gains from.
+    Saved per character. Returns nil when not set, unknown, or the same as the main spec. ]]
+function BG:GetCompareSpec()
+    local specId = BetterGearingCharDB and BetterGearingCharDB.compareSpec
+    if specId and self:SpecExists(specId) and specId ~= (self:GetSpec()) then
+        return specId
+    end
+    return nil
+end
+
+-- BG:SetCompareSpec(specId) -> true when set. nil, "" or "off" stops comparing.
+function BG:SetCompareSpec(specId)
+    specId = type(specId) == "string" and specId:lower() or specId
+    if specId == nil or specId == "" or specId == "off" or specId == "none" then
+        BetterGearingCharDB.compareSpec = nil
+        self:Print("no longer comparing a second spec.")
+    elseif not self:SpecExists(specId) then
+        self:Print("unknown spec. Available for your class: " .. self:ListSpecs())
+        return false
+    elseif specId == (self:GetSpec()) then
+        self:Print(self:SpecLabel(specId) .. " is already your main spec.")
+        return false
+    else
+        BetterGearingCharDB.compareSpec = specId
+        self:Print("also comparing gear for " .. self:SpecLabel(specId) .. ".")
+    end
+    self:Changed()
+    return true
+end
+
+-- Profiles of the spec gear is scored for, without the compared spec.
+function BG:MainProfiles()
     return self:ProfilesFor(PlayerClass(), (self:GetSpec()))
+end
+
+-- All profiles for the current spec, then the compared spec's (empty table when none yet).
+local combined = {}   -- [main .. "+" .. compare] = list, so callers get the same table each time
+function BG:GetProfiles()
+    local main = self:MainProfiles()
+    local compare = self:GetCompareSpec()
+    if not compare then
+        return main
+    end
+    local key = tostring((self:GetSpec())) .. "+" .. compare
+    if not combined[key] then
+        local list = {}
+        for _, profile in ipairs(main) do
+            list[#list + 1] = profile
+        end
+        for _, profile in ipairs(self:ProfilesFor(PlayerClass(), compare)) do
+            list[#list + 1] = profile
+        end
+        combined[key] = list
+    end
+    return combined[key]
 end
 
 -- Profiles of any class and spec (empty table when unknown).
@@ -647,7 +701,8 @@ local function InGroupContent()
 end
 
 function BG:GetActiveProfile()
-    local profiles = self:GetProfiles()
+    -- Always one of the main spec's: the compared spec never becomes the active one.
+    local profiles = self:MainProfiles()
     if #profiles == 0 then
         return nil
     end

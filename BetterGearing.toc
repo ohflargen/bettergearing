@@ -30,3 +30,4 @@ Inspect.lua
 Tune.lua
 GearSwap.lua
 GearWindow.lua
+News.lua

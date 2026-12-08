@@ -19,10 +19,6 @@ local function SpecLabel(classFile, specId)
     return (spec and spec.label or tostring(specId)) .. " " .. className
 end
 
-function BG:SpecLabel(classFile, specId)
-    return SpecLabel(classFile, specId)
-end
-
 --[[ Specs you picked for other players, by their GUID (account-wide), so you set it once per
     person: their talents can't always be read, and the talents say nothing about tank vs dps gear. ]]
 function BG:RememberedSpec(guid)
@@ -404,7 +400,8 @@ function BG:ResolveTarget(desc)
         end
         local _, classFile = UnitClass("player")
         return self:PlayerWho(), profiles, string.format("%s (%d %s)", ClassColored(classFile, UnitName("player")),
-            UnitLevel("player") or 1, SpecLabel(classFile, (self:GetSpec())))
+            UnitLevel("player") or 1, SpecLabel(classFile, (self:GetSpec()))
+            .. (self:GetCompareSpec() and (" + " .. self:SpecLabel(self:GetCompareSpec())) or ""))
     end
     local snap = desc.inspect or (desc.char and BetterGearingDB.chars[desc.char])
     if not snap then

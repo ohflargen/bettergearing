@@ -41,7 +41,16 @@ local function ProfileLine(link, profile, who, isActive, showName)
         Trace(link, result.pending and ("pending, " .. (result.why or "?")) or "not gear")
         return nil
     end
-    local name = (showName and profile.short or profile.label) .. (isActive and showName and " (active)" or "")
+    -- Name in the class's color (profiles of several classes can show: your own, a previewed alt's),
+    -- then "(active)", or "(secondary)" in orange for the compared spec (/bgear compare).
+    local name = showName and profile.short or profile.label
+    local classColor = RAID_CLASS_COLORS and RAID_CLASS_COLORS[profile.class]
+    name = (classColor and classColor.colorStr and ("|c" .. classColor.colorStr) or "|cff33ff99") .. name .. "|r"
+    if isActive and showName then
+        name = name .. " |cff33ff99(active)|r"
+    elseif profile.spec == BG:GetCompareSpec() and profile.class == select(2, UnitClass("player")) then
+        name = name .. " |cffff8c1a(secondary)|r"
+    end
 
     if who.noGear and not result.reason then
         -- Spec preview: no gear to compare with, so show the item's own value.
@@ -112,9 +121,16 @@ local function AddToTooltip(tooltip, link)
                     tooltip:AddLine(heading, 1, 0.82, 0)
                     headed = true
                 end
-                tooltip:AddDoubleLine("|cff33ff99" .. name .. "|r", text)
+                tooltip:AddDoubleLine(name, text)
                 if why then
-                    tooltip:AddLine("   " .. why, 1, 1, 1)
+                    -- The stat changes (and the bag partner, on its own line), right-aligned
+                    -- under the verdict.
+                    for part in (why .. "\n"):gmatch("(.-)\n") do
+                        part = strtrim(part)
+                        if part ~= "" then
+                            tooltip:AddDoubleLine(" ", part, 1, 1, 1, 1, 1, 1)
+                        end
+                    end
                 end
             end
         end

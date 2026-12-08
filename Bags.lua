@@ -20,11 +20,7 @@ local function UpdateButton(button)
         end
     end
     icon:SetShown(state and true or false)
-    if state == "other" then
-        icon:SetVertexColor(1, 0.55, 0.1)
-    else
-        icon:SetVertexColor(1, 1, 1)
-    end
+    BG:ColorArrow(icon, state == "other")
     return state
 end
 

@@ -89,7 +89,7 @@ local function Decorate(row, node)
     widgets.level:SetShown(state and soonLevel and true or false)
     widgets.text:SetShown(equipped)
     if state then
-        widgets.arrow:SetVertexColor(1, state == "other" and 0.55 or 1, state == "other" and 0.1 or 1)
+        BG:ColorArrow(widgets.arrow, state == "other")
         widgets.arrow:SetAlpha(soonLevel and SOON_ALPHA or 1)
         if soonLevel then
             widgets.level:SetText(soonLevel)

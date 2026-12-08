@@ -119,11 +119,7 @@ function Update()
         if state or button.BetterGearingArrow then
             local arrow = ArrowFor(button)
             arrow:SetShown(state and true or false)
-            if state == "other" then
-                arrow:SetVertexColor(1, 0.55, 0.1)
-            else
-                arrow:SetVertexColor(1, 1, 1)
-            end
+            BG:ColorArrow(arrow, state == "other")
         end
     end
     if pending then

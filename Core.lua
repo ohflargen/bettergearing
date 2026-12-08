@@ -16,16 +16,32 @@ function BG:Changed()
     end
 end
 
+--[[ Color an upgrade arrow: green as drawn for the active profile, orange for another one
+    (other = true). The arrow textures are green, and tinting green orange only darkens it, so
+    the texture is made gray first. ]]
+function BG:ColorArrow(texture, other)
+    if texture.SetDesaturated then
+        texture:SetDesaturated(other and true or false)
+    end
+    if other then
+        texture:SetVertexColor(1, 0.6, 0.1)
+    else
+        texture:SetVertexColor(1, 1, 1)
+    end
+end
+
 function BG:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99BetterGearing|r: " .. tostring(msg))
 end
 
 local function InitDB()
+    BG.freshInstall = BetterGearingDB == nil   -- first time on this account (News.lua's welcome)
     BetterGearingDB = BetterGearingDB or {}
     BetterGearingDB.weights = BetterGearingDB.weights or {}   -- [profileKey][stat] = override
     BetterGearingDB.chars = BetterGearingDB.chars or {}       -- ["Name-Realm"] = snapshot (Preview.lua)
     BetterGearingCharDB = BetterGearingCharDB or {}
     -- BetterGearingCharDB.spec        : manual spec override (nil = detect from talents)
+    -- BetterGearingCharDB.compareSpec : second spec judged alongside (nil = none)
     -- BetterGearingCharDB.profileMode : "auto" or a profile id such as "tank" / "solo"
     -- BetterGearingCharDB.preview     : nil, { char = "Name-Realm" } or { class = "MAGE", spec = "arcane" }
     -- BetterGearingCharDB.gearSets    : saved gear sets, BetterGearingCharDB.fishing: what fishing gear replaced,
@@ -94,6 +110,15 @@ SlashCmdList["BETTERGEARING"] = function(input)
         BG:Print("Bagnon hook: " .. (hooked and "installed" or "|cffff4040NOT installed|r") .. "; item buttons seen: " .. seen .. "; arrows showing: " .. arrows)
     elseif cmd == "spec" then
         BG:SetSpec(rest)
+    elseif cmd == "compare" then
+        -- /bgear compare <spec|off> : judge gear for a second spec as well
+        if rest == "" then
+            local compare = BG:GetCompareSpec()
+            BG:Print(compare and ("also comparing " .. BG:SpecLabel(compare) .. ". /bgear compare off to stop.")
+                or ("not comparing a second spec. /bgear compare <spec>: " .. BG:ListSpecs()))
+        else
+            BG:SetCompareSpec(rest)
+        end
     elseif cmd == "profile" then
         if rest == "" or rest == "auto" then
             BetterGearingCharDB.profileMode = "auto"
@@ -103,6 +128,8 @@ SlashCmdList["BETTERGEARING"] = function(input)
         local profile = BG:GetActiveProfile()
         BG:Print("profile mode " .. BetterGearingCharDB.profileMode .. "; active: " .. (profile and profile.label or "none"))
         BG:Changed()
+    elseif cmd == "news" or cmd == "whatsnew" then
+        BG:ShowNews(true)
     elseif cmd == "find" or cmd == "dungeons" then
         BG:ToggleFinder()
     elseif cmd == "gear" then
@@ -164,6 +191,6 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:Print("    -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800no stats understood|r"))
         end
     else
-        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, debug [link]")
+        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, compare <spec|off>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, news, debug [link]")
     end
 end
