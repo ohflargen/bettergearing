@@ -105,7 +105,7 @@ luajit tools/test_pairs.lua
 |---|---|
 | `/bgear` | Open the weight tuning window |
 | `/bgear status` | Show the detected spec, active profile and Bagnon hook state |
-| `/bgear spec <name\|auto>` | Force a spec, or go back to talent detection |
+| `/bgear spec <name\|auto>` | Force a spec, or go back to automatic detection (paladins: by weapon, else talents) |
 | `/bgear compare <name\|off>` | Also judge gear for a second spec (prot and ret on one paladin): tooltips show both, upgrade lists add its upgrades in orange |
 | `/bgear profile <id\|auto>` | Force a profile such as `tank` or `solo` |
 | `/bgear news` | Open the "what's new" panel: the newest features and what BetterGearing does |

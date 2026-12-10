@@ -1,5 +1,9 @@
 # BetterGearing
 
+## Unreleased
+
+- **Paladins: the weapon picks the spec.** A shield scores gear for Protection, a two-hander for Retribution, anything else goes by your talents. Swap weapons and the arrows and tooltips follow, with a "now scoring gear for ..." line. A spec picked by hand (Spec button or `/bgear spec <name>`) still wins; choose "By weapon, else talents" or `/bgear spec auto` to go back. With Protection or Retribution as the secondary spec, the two swap places, so you always see both.
+
 ## v0.10.0
 
 - **Compare a second spec** (prot and ret on one paladin): pick it under "Secondary" in the Spec button's menu (`/bgear`), in the BetterGearing window's "Upgrades for" menu, or with `/bgear compare <spec|off>`. Tooltips show the verdict for both specs. The upgrade lists (crafted gear, dungeon drops, Auction House) and the recipe and bag arrows count both too, with upgrades that only the second spec gains from in orange, labeled with its name. Gear is still scored for your main spec first. Saved per character.

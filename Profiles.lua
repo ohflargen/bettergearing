@@ -163,6 +163,8 @@ BG.SPECS = {
     PALADIN = {
         tabs = { "holy", "protection", "retribution" },
         default = "retribution",
+        -- The weapon picks the spec unless one is set by hand (see BG:SpecFromWeapon).
+        weaponSpecs = { shield = "protection", twohand = "retribution" },
         specs = {
             holy = {
                 label = "Holy",
@@ -535,13 +537,26 @@ function BG:SpecLabel(specId)
     return spec and spec.label or tostring(specId)
 end
 
---[[ BG:SetSpec(specId) -> true when set. nil or "auto" goes back to reading your talents.
+-- True when your class's spec follows the weapon you hold (paladins).
+function BG:SpecFollowsWeapon()
+    local classData = self.SPECS[PlayerClass()]
+    return classData ~= nil and classData.weaponSpecs ~= nil
+end
+
+--[[ BG:SetSpec(specId) -> true when set. nil, "auto" or "weapon" goes back to the automatic spec:
+    the weapon's for paladins, else the talents'.
     Saved per character; used by /bgear spec and the tuning window's Spec button. ]]
 function BG:SetSpec(specId)
     specId = type(specId) == "string" and specId:lower() or specId
-    if specId == nil or specId == "" or specId == "auto" then
+    if specId == nil or specId == "" or specId == "auto" or specId == "weapon" then
         BetterGearingCharDB.spec = nil
-        self:Print("spec is detected from talents again (" .. self:SpecLabel((self:GetSpec())) .. ").")
+        local now = self:SpecLabel((self:GetSpec()))
+        if self:SpecFollowsWeapon() then
+            self:Print("spec follows your weapon again: shield = Protection, two-hander = Retribution, "
+                .. "otherwise your talents. Now " .. now .. ".")
+        else
+            self:Print("spec is detected from talents again (" .. now .. ").")
+        end
     elseif self:SpecExists(specId) then
         BetterGearingCharDB.spec = specId
         self:Print("spec set to " .. self:SpecLabel(specId) .. ".")
@@ -594,7 +609,7 @@ local function TabPoints(tab, inspect)
     return total
 end
 
--- Returns specId, how ("forced" | "talents" | "default")
+-- Returns specId, how ("forced" | "weapon" | "talents" | "default")
 function BG:GetSpec()
     local classData = self.SPECS[PlayerClass()]
     if not classData then
@@ -604,7 +619,39 @@ function BG:GetSpec()
     if forced then
         return forced, "forced"
     end
+    return self:AutoSpec()
+end
+
+-- The spec when none is set by hand: the weapon's (paladins), else the talents'. Same returns as GetSpec.
+function BG:AutoSpec()
+    local fromWeapon = self:SpecFromWeapon()
+    if fromWeapon then
+        return fromWeapon, "weapon"
+    end
     return self:SpecFromTalents(PlayerClass())
+end
+
+-- What you hold: "shield" (a shield in the off hand), "twohand" (a two-handed weapon) or "other".
+function BG:WeaponKind()
+    local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local function EquipLoc(slot)
+        local id = GetInventoryItemID and GetInventoryItemID("player", slot)
+        return id and Instant and select(4, Instant(id))
+    end
+    if EquipLoc(17) == "INVTYPE_SHIELD" then
+        return "shield"
+    elseif EquipLoc(16) == "INVTYPE_2HWEAPON" then
+        return "twohand"
+    end
+    return "other"
+end
+
+-- The spec your weapon shows, for classes that have one (paladins: shield = Protection,
+-- two-hander = Retribution). nil for other classes and other weapons.
+function BG:SpecFromWeapon()
+    local classData = self.SPECS[PlayerClass()]
+    local bySpec = classData and classData.weaponSpecs
+    return bySpec and bySpec[self:WeaponKind()]
 end
 
 -- Spec of a class from the talent tab with the most points: yours, or with inspect = true the
@@ -629,11 +676,24 @@ end
 
 --[[ A second spec to judge gear for as well (prot and ret on one paladin): its profiles come after
     the main spec's, so tooltips show both verdicts and upgrade lists mark those only it gains from.
-    Saved per character. Returns nil when not set, unknown, or the same as the main spec. ]]
+    Saved per character. Returns nil when not set, unknown, or the same as the main spec.
+    When the weapon made the compared spec the main one (secondary Prot, shield on), the other
+    weapon spec is compared instead, so Prot and Ret stay side by side whichever you hold. ]]
 function BG:GetCompareSpec()
     local specId = BetterGearingCharDB and BetterGearingCharDB.compareSpec
-    if specId and self:SpecExists(specId) and specId ~= (self:GetSpec()) then
+    if not (specId and self:SpecExists(specId)) then
+        return nil
+    end
+    local main, how = self:GetSpec()
+    if specId ~= main then
         return specId
+    end
+    if how == "weapon" then
+        for _, other in pairs(self.SPECS[PlayerClass()].weaponSpecs) do
+            if other ~= main then
+                return other
+            end
+        end
     end
     return nil
 end

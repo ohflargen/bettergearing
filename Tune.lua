@@ -10,7 +10,8 @@ local function FormatWeight(value)
     return text
 end
 
--- Text of the Spec button: "Spec: Protection", or "Spec: Retribution (talents)" when read from talents.
+-- Text of the Spec button: "Spec: Protection", or "Spec: Retribution (talents)" / "(weapon)" when
+-- picked automatically.
 local function SpecText()
     local specId, how = BG:GetSpec()
     local text = "Spec: " .. BG:SpecLabel(specId)
@@ -18,7 +19,7 @@ local function SpecText()
     if compare then
         text = text .. " |cffff8c1a+ " .. BG:SpecLabel(compare) .. "|r"
     elseif how ~= "forced" then
-        text = text .. " |cffaaaaaa(talents)|r"
+        text = text .. " |cffaaaaaa(" .. (how == "weapon" and "weapon" or "talents") .. ")|r"
     end
     return text
 end
@@ -71,8 +72,8 @@ local function OpenSpecMenu(button)
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(button, function(_, root)
             root:CreateTitle("Score gear for")
-            local fromTalents = BG:SpecLabel((BG:SpecFromTalents(select(2, UnitClass("player")))))
-            root:CreateRadio("From talents (" .. fromTalents .. ")",
+            local auto = BG:SpecLabel((BG:AutoSpec()))
+            root:CreateRadio((BG:SpecFollowsWeapon() and "By weapon, else talents (" or "From talents (") .. auto .. ")",
                 function() return BetterGearingCharDB.spec == nil end,
                 function()
                     BG:SetSpec(nil)

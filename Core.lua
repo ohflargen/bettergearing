@@ -40,7 +40,7 @@ local function InitDB()
     BetterGearingDB.weights = BetterGearingDB.weights or {}   -- [profileKey][stat] = override
     BetterGearingDB.chars = BetterGearingDB.chars or {}       -- ["Name-Realm"] = snapshot (Preview.lua)
     BetterGearingCharDB = BetterGearingCharDB or {}
-    -- BetterGearingCharDB.spec        : manual spec override (nil = detect from talents)
+    -- BetterGearingCharDB.spec        : manual spec override (nil = automatic: weapon for paladins, else talents)
     -- BetterGearingCharDB.compareSpec : second spec judged alongside (nil = none)
     -- BetterGearingCharDB.profileMode : "auto" or a profile id such as "tank" / "solo"
     -- BetterGearingCharDB.preview     : nil, { char = "Name-Realm" } or { class = "MAGE", spec = "arcane" }
@@ -60,7 +60,34 @@ frame:RegisterEvent("CHARACTER_POINTS_CHANGED")
 pcall(frame.RegisterEvent, frame, "PLAYER_TALENT_UPDATE")
 pcall(frame.RegisterEvent, frame, "ACTIVE_TALENT_GROUP_CHANGED")
 
+-- Spec / group / zone / weapon changes: refresh and say so only when the active profile really changed.
 local lastProfileKey
+local function CheckProfile(quiet)
+    local profile = BG:GetActiveProfile()
+    local key = profile and profile.key or "none"
+    if key ~= lastProfileKey then
+        if lastProfileKey and profile and not quiet then
+            BG:Print("now scoring gear for " .. profile.label .. ".")
+        end
+        lastProfileKey = key
+        BG:Changed()
+    end
+end
+
+-- A weapon swap fires one event per slot (two-hander off, then one-hander and shield on), so the
+-- spec is checked once, shortly after the last one: no "now scoring" line for the halfway state.
+local weaponCheckPending
+local function CheckProfileSoon()
+    if weaponCheckPending then
+        return
+    end
+    weaponCheckPending = true
+    C_Timer.After(0.5, function()
+        weaponCheckPending = nil
+        CheckProfile()
+    end)
+end
+
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
@@ -73,18 +100,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" then
         BG:Changed()
+        if event == "PLAYER_EQUIPMENT_CHANGED" and BG:SpecFollowsWeapon() then
+            CheckProfileSoon()
+        end
         return
     end
-    -- Spec / group / zone events: only refresh when the active profile really changed.
-    local profile = BG:GetActiveProfile()
-    local key = profile and profile.key or "none"
-    if key ~= lastProfileKey then
-        if lastProfileKey and profile and event ~= "PLAYER_ENTERING_WORLD" then
-            BG:Print("now scoring gear for " .. profile.label .. ".")
-        end
-        lastProfileKey = key
-        BG:Changed()
-    end
+    CheckProfile(event == "PLAYER_ENTERING_WORLD")
 end)
 
 SLASH_BETTERGEARING1 = "/bgear"
