@@ -54,6 +54,9 @@ function BG:SaveSnapshot()
     BetterGearingDB.chars[CharKey()] = {
         name = UnitName("player"), class = who.class, spec = (self:GetSpec()),
         level = who.level, dualWield = who.dualWield, gear = gear,
+        compareSpec = self:GetCompareSpec(),        -- Alts.lua: judged for this spec too
+        faction = UnitFactionGroup("player"),       -- Alts.lua: only same-faction alts can get mail
+        lastSeen = time(),                          -- Alts.lua: "last played" in the alts list
     }
 end
 
@@ -75,7 +78,7 @@ function BG:GetPreview()
         if not snap or preview.char == CharKey() then
             return nil
         end
-        local profiles = self:ProfilesFor(snap.class, snap.spec)
+        local profiles = self:AltProfiles(preview.char)      -- every spec ticked for it (Alts.lua)
         if #profiles == 0 then
             return nil
         end
@@ -86,7 +89,7 @@ function BG:GetPreview()
                 Link = function(slot) return gear[slot] end,
             },
             profiles = profiles,
-            title = string.format("%s (%d %s)", snap.name, snap.level or 1, SpecLabel(snap.class, snap.spec)),
+            title = string.format("%s (%d %s)", snap.name, snap.level or 1, self:AltSpecText(preview.char)),
         }
     end
     if preview.inspect then
@@ -409,7 +412,7 @@ function BG:ResolveTarget(desc)
     end
     local remembered = desc.inspect and self:RememberedSpec(snap.guid)
     local spec = remembered or snap.spec
-    local profiles = self:ProfilesFor(snap.class, spec)
+    local profiles = desc.char and self:AltProfiles(desc.char) or self:ProfilesFor(snap.class, spec)
     if #profiles == 0 then
         return nil
     end
@@ -424,7 +427,7 @@ function BG:ResolveTarget(desc)
         note = ", " .. (how == "chosen" and "your pick" or how == "default" and "spec is a guess" or "inspected")
     end
     return who, profiles, string.format("%s (%d %s%s)", ClassColored(snap.class, snap.name or "?"), snap.level or 1,
-        SpecLabel(snap.class, spec), note)
+        desc.char and self:AltSpecText(desc.char) or SpecLabel(snap.class, spec), note)
 end
 
 -- Players you inspected are only kept for the session: at login (not on /reload) the last one is

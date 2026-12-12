@@ -16,6 +16,7 @@ Locale.lua
 Stats.lua
 Score.lua
 Preview.lua
+Alts.lua
 Tooltip.lua
 Bags.lua
 Quest.lua

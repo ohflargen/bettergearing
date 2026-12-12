@@ -1,5 +1,12 @@
 # BetterGearing
 
+## Unreleased
+
+- **Upgrades for your alts.** Hover an item and the tooltip lists your other characters it would be an upgrade for, with the gain ("Vudu (13 Affliction Warlock) upgrade +2.4", or "at level 15" when it's for a few levels later). In Bagnon, items that are only an upgrade for an alt get a blue arrow; green (an upgrade for the character you're on) and orange (your other profile) come first. Items bound to the character you're on are left out, since they can't be mailed, and only alts on the same realm and faction count. Each alt is judged by its spec, level and gear as of its last login, so log in on each alt once. Turn it off with "Show upgrades for my alts" in the stat weights window (`/bgear`) or `/bgear alts off`; `/bgear alts` lists the alts it checks.
+- **My alts...** button in the stat weights window: your saved characters with when each was last played. The game doesn't tell addons when a character is deleted, so remove a deleted one there (point at it, pick Forget) or with `/bgear alts forget <name>`. A forgotten character that logs in again is saved again.
+- **More than one spec per alt.** An alt is checked for the spec its talents give, plus the second spec it compares (`/bgear spec compare` on that character), plus any spec you tick for it under **My alts...** (or `/bgear alts spec <name> <spec>`). Tooltips show a line for each spec the item helps, and `/bgear view <alt>` and the gear finder use all of its specs.
+- Profession tools (Mining Pick, Blacksmith Hammer, Skinning Knife, Arclight Spanner, fishing poles) are no longer judged as gear: no upgrade arrows or verdicts, no place in the upgrade lists, and "Best gear for" won't equip one from your bags. The fishing gear swap still uses fishing poles.
+
 ## v0.11.0-beta1
 
 - **Paladins: the weapon picks the spec.** A shield scores gear for Protection, a two-hander for Retribution, anything else goes by your talents. Swap weapons and the arrows and tooltips follow, with a "now scoring gear for ..." line. A spec picked by hand (Spec button or `/bgear spec <name>`) still wins; choose "By weapon, else talents" or `/bgear spec auto` to go back. With Protection or Retribution as the secondary spec, the two swap places, so you always see both.

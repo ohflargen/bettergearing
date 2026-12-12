@@ -106,6 +106,12 @@ local shield = Item("Bouclier", "INVTYPE_SHIELD", {
 Check("shield", shield.stats, { armor = 500, blockvalue = 20, defense = 5, dodge = 1, parry = 1 },
     #shield.unparsed == 1)
 
+-- Profession tools are flagged (BG:Compare never judges them): by item ID, and any fishing pole.
+local pick = Item("item:2901:::::", "INVTYPE_WEAPON", { "Pioche de mineur", "(4.1 dégâts par seconde)" }, 2, 0)
+local pole = Item("item:6256", "INVTYPE_2HWEAPON", { "Canne à pêche", "(3.0 dégâts par seconde)" }, 2, 20)
+local axe = Item("item:1234", "INVTYPE_WEAPON", { "Hache", "(4.1 dégâts par seconde)" }, 2, 0)
+Check("tools flagged", {}, {}, pick.tool == true and pole.tool == true and axe.tool == nil)
+
 if failed == 0 then
     print("all passed")
 else

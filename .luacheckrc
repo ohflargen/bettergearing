@@ -48,6 +48,7 @@ read_globals = {
     "AuctionHouseFrame", "AuctionHouseFrameDisplayMode", "CharacterFrame", "ClassTrainerFrame",
     "GameTooltip", "InspectFrame", "ProfessionsFrame", "QuestFrame", "QuestInfoFrame",
     "UIParent", "UISpecialFrames", "WorldFrame", "GetLocale", "ChatFontNormal",
+    "ITEM_SOULBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST", "time",
 
     -- Blizzard constants and tables
     "DEFAULT_CHAT_FRAME", "ITEM_QUALITY_COLORS", "LOCALIZED_CLASS_NAMES_MALE", "NUM_BAG_SLOTS",

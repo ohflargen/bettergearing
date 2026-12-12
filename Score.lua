@@ -289,7 +289,7 @@ local function UsableBagHands(link, who)
     local list = {}
     for _, other in ipairs(who.BagLinks()) do
         local item = other ~= link and BG:GetItem(other)
-        if item and not item.notGear and not item.unusable and not item.needsTraining
+        if item and not item.notGear and not item.tool and not item.unusable and not item.needsTraining
             and (item.minLevel or 0) <= (who.level or 1) then
             list[#list + 1] = item
         end
@@ -383,8 +383,8 @@ function BG:Compare(link, profile, who)
     if not info then
         return { pending = true, why = "item data not loaded" }
     end
-    if info.notGear then
-        return { reason = "notgear" }
+    if info.notGear or info.tool then
+        return { reason = "notgear" }      -- profession tools are never judged as gear (Stats.lua)
     end
 
     local result = { score = self:Score(info, profile) }

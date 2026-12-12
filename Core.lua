@@ -19,12 +19,17 @@ end
 --[[ Color an upgrade arrow: green as drawn for the active profile, orange for another one
     (other = true). The arrow textures are green, and tinting green orange only darkens it, so
     the texture is made gray first. ]]
-function BG:ColorArrow(texture, other)
+-- kind: true or "other" = orange (another profile of yours), "alt" = blue (only for another
+-- character, Alts.lua), anything else = the arrow's own green.
+function BG:ColorArrow(texture, kind)
+    local other, alt = kind == true or kind == "other", kind == "alt"
     if texture.SetDesaturated then
-        texture:SetDesaturated(other and true or false)
+        texture:SetDesaturated((other or alt) and true or false)
     end
     if other then
         texture:SetVertexColor(1, 0.6, 0.1)
+    elseif alt then
+        texture:SetVertexColor(0.3, 0.6, 1)
     else
         texture:SetVertexColor(1, 1, 1)
     end
@@ -178,6 +183,9 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:ResetWeights(profile.key)
             BG:Print(profile.label .. " weights reset to defaults.")
         end
+    elseif cmd == "alts" then
+        -- /bgear alts [on|off|forget <name>] : upgrades for your other characters (Alts.lua)
+        BG:AltsCommand(rest)
     elseif cmd == "unread" then
         -- Tooltip lines on worn and carried gear that weren't read (for other client languages).
         BG:ShowUnread()
@@ -218,6 +226,6 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:Print("    -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800no stats understood|r"))
         end
     else
-        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, compare <spec|off>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, news, unread, debug [link]")
+        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, compare <spec|off>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, alts [on|off|forget <name>], news, unread, debug [link]")
     end
 end

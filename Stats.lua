@@ -414,6 +414,17 @@ local function NotAStat(lower)
     return false
 end
 
+--[[ Profession tools are weapons with weapon damage, so they could score as an upgrade over a weak
+    weapon, but nobody fights with a pickaxe. Items marked info.tool are never judged as upgrades
+    (BG:Compare); the fishing gear swap still uses fishing poles. ]]
+local TOOLS = {
+    [2901] = true,      -- Mining Pick
+    [5956] = true,      -- Blacksmith Hammer
+    [7005] = true,      -- Skinning Knife
+    [6219] = true,      -- Arclight Spanner
+}
+local FISHING_POLE_CLASS, FISHING_POLE_SUBCLASS = 2, 20
+
 local RANGED_LOC = {
     INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
 }
@@ -461,6 +472,8 @@ function BG:GetItem(link)
         minLevel = minLevel or 0,       -- for the logged-in character (raised for mail/plate before 40)
         reqLevel = minLevel or 0,       -- as printed on the item
         classID = classID, subclassID = subclassID,
+        tool = TOOLS[tonumber(tostring(link):match("item:(%d+)")) or 0]
+            or (classID == FISHING_POLE_CLASS and subclassID == FISHING_POLE_SUBCLASS) or nil,
     }
     if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BAG" or equipLoc == "INVTYPE_AMMO"
         or equipLoc == "INVTYPE_QUIVER" or equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD"

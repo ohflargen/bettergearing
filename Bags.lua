@@ -1,9 +1,26 @@
 -- BetterGearing: drive Bagnon's upgrade arrow.
 -- Green arrow  = upgrade for the active profile.
 -- Orange arrow = upgrade only for your other profile (e.g. a tanking piece while solo).
+-- Blue arrow   = upgrade only for one of your other characters (Alts.lua).
 local _, BG = ...
 
 local buttons = setmetatable({}, { __mode = "k" })   -- item buttons we have seen
+
+-- Is this bag slot's copy bound to the character? nil when the button doesn't say.
+local function IsBound(button)
+    local info = button.info
+    if info and info.isBound ~= nil then
+        return info.isBound and true or false
+    end
+    local GetInfo = C_Container and C_Container.GetContainerItemInfo
+    if GetInfo and button.GetBag and button.GetID then
+        local ok, data = pcall(function() return GetInfo(button:GetBag(), button:GetID()) end)
+        if ok and type(data) == "table" and data.isBound ~= nil then
+            return data.isBound and true or false
+        end
+    end
+    return nil
+end
 
 local function UpdateButton(button)
     local icon = button.UpgradeIcon
@@ -18,9 +35,17 @@ local function UpdateButton(button)
         if not ok then
             state = false
         end
+        if state == false then
+            -- Not an upgrade here: is it one for an alt? (blue)
+            local okAlt, altState = pcall(BG.AltArrowState, BG, link, IsBound(button))
+            state = okAlt and altState
+            if not okAlt then
+                state = false
+            end
+        end
     end
     icon:SetShown(state and true or false)
-    BG:ColorArrow(icon, state == "other")
+    BG:ColorArrow(icon, state)
     return state
 end
 

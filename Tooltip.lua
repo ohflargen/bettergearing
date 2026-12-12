@@ -142,6 +142,32 @@ local function AddToTooltip(tooltip, link)
     if preview then
         AddProfiles(preview.profiles, preview.who, nil, "For " .. preview.title .. ":")
     end
+    if BG:AltsOn() and not BG:TooltipBindsHere(tooltip) then
+        -- Your other characters this item is an upgrade for (Alts.lua). The previewed one
+        -- already has its own section above.
+        local previewed = BetterGearingCharDB.preview and BetterGearingCharDB.preview.char
+        local headed = false
+        for _, entry in ipairs(BG:AltUpgrades(link) or {}) do
+            local target = entry.target
+            if target.key ~= previewed then
+                local _, text = ProfileLine(link, target.active, target.who, false, false)
+                if text then
+                    if not added then
+                        tooltip:AddLine(" ")
+                        added = true
+                    end
+                    if not headed then
+                        tooltip:AddLine("Upgrade for your alts:", 0.3, 0.6, 1)
+                        headed = true
+                    end
+                    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[target.class]
+                    local name = (color and color.colorStr and ("|c" .. color.colorStr) or "|cffffffff") .. target.name .. "|r"
+                    name = name .. string.format(" |cffaaaaaa(%d %s)|r", target.level, target.active.label)
+                    tooltip:AddDoubleLine(name, text)
+                end
+            end
+        end
+    end
     if added then
         tooltip.betterGearingAdded = true
         tooltip:Show()

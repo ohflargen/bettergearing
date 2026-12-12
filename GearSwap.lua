@@ -900,7 +900,15 @@ function BG:EquipBestGear(profile)
         return false
     end
     local dualWield = self:PlayerWho().dualWield
-    local items, pending = Wearables()
+    local all, pending = Wearables()
+    -- Profession tools in the bags (pickaxe, fishing pole) are never picked as gear; one that is
+    -- worn stays a candidate, so its slot isn't emptied.
+    local items = {}
+    for _, candidate in ipairs(all) do
+        if candidate.worn or not candidate.info.tool then
+            items[#items + 1] = candidate
+        end
+    end
     local picks, total = self:PlanBestGear(items, profile, dualWield)
     local wants = {}
     for slot, candidate in pairs(picks) do
