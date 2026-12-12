@@ -12,6 +12,7 @@
 
 Core.lua
 Profiles.lua
+Locale.lua
 Stats.lua
 Score.lua
 Preview.lua

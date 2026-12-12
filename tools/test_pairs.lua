@@ -1,7 +1,7 @@
 -- Offline test of judging a one-hander or off hand against a worn two-hander, paired with the
 -- best partner in the bags. Run from the BetterGearing folder: luajit tools/test_pairs.lua
 dofile("tools/wow_stubs.lua")
-local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Stats.lua", "Score.lua" })
+local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Locale.lua", "Stats.lua", "Score.lua" })
 
 -- A level 20 holy priest with a staff, as in the screenshot that asked for this.
 local items = {

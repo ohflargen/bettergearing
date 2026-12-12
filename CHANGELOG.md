@@ -1,8 +1,10 @@
 # BetterGearing
 
-## Unreleased
+## v0.11.0-beta1
 
 - **Paladins: the weapon picks the spec.** A shield scores gear for Protection, a two-hander for Retribution, anything else goes by your talents. Swap weapons and the arrows and tooltips follow, with a "now scoring gear for ..." line. A spec picked by hand (Spec button or `/bgear spec <name>`) still wins; choose "By weapon, else talents" or `/bgear spec auto` to go back. With Protection or Retribution as the secondary spec, the two swap places, so you always see both.
+- **French clients (beta):** item stats are now read from French tooltips ("+9 Endurance", "Armure : 163", "Équipé : augmente les dégâts et les soins des sorts..."), so gear is scored there too. Before, a French client saw every item as "about the same". The addon's own text is still in English. Enchants, food and elixirs aren't read in French yet.
+- **`/bgear unread`** lists the stat lines on your worn and carried gear that BetterGearing couldn't read, in a box you can copy from. On a non-English client, send them in so the wording can be added.
 
 ## v0.10.0
 

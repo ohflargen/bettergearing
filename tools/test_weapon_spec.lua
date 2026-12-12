@@ -10,7 +10,7 @@ local EQUIP_LOC = { claymore = "INVTYPE_2HWEAPON", mace = "INVTYPE_WEAPON", shie
 GetInventoryItemID = function(unit, slot) return unit == "player" and worn[slot] or nil end
 C_Item.GetItemInfoInstant = function(id) return id, "Armor", "Misc", EQUIP_LOC[id] end
 
-local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Stats.lua", "Score.lua" })
+local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Locale.lua", "Stats.lua", "Score.lua" })
 local printed = {}
 BG.Print = function(_, text) printed[#printed + 1] = text end
 

@@ -1,7 +1,7 @@
 -- Offline test of turning Auction House browse results into candidates and scoring them.
 -- Run from the BetterGearing folder: luajit tools/test_auction.lua
 dofile("tools/wow_stubs.lua")
-local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Stats.lua", "Score.lua", "Recipes.lua", "Auction.lua" })
+local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Locale.lua", "Stats.lua", "Score.lua", "Recipes.lua", "Auction.lua" })
 
 local failed = 0
 local function Check(label, ok)

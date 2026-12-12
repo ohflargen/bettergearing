@@ -2,7 +2,7 @@
 --     luajit tools/test_effects.lua && luajit tools/test_enchants.lua
 -- Loads the real addon files with stand-ins for the WoW functions they touch.
 dofile("tools/wow_stubs.lua")
-local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Stats.lua", "Score.lua", "Preview.lua", "RecipeData.lua", "Recipes.lua", "Enchants.lua" })
+local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Locale.lua", "Stats.lua", "Score.lua", "Preview.lua", "RecipeData.lua", "Recipes.lua", "Enchants.lua" })
 
 -- A level 30 hunter wearing bracers with +1 Agility and a 2.8 speed two-hand axe, no enchant.
 local items = {

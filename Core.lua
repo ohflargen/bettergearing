@@ -178,6 +178,9 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:ResetWeights(profile.key)
             BG:Print(profile.label .. " weights reset to defaults.")
         end
+    elseif cmd == "unread" then
+        -- Tooltip lines on worn and carried gear that weren't read (for other client languages).
+        BG:ShowUnread()
     elseif cmd == "ah" then
         -- /bgear ah <part of a name> : how the Auction House view sees matching listings
         BG:DebugAuction(rest)
@@ -200,6 +203,9 @@ SlashCmdList["BETTERGEARING"] = function(input)
         for _, line in ipairs(info.unparsed) do
             BG:Print("  |cffff8800not understood:|r " .. line)
         end
+        for _, line in ipairs(info.unread or {}) do
+            BG:Print("  |cffff8800not read:|r " .. line)
+        end
         if info.enchantText then
             local stats = BG:ParseEffectText(info.enchantText)
             BG:Print("  enchant: " .. info.enchantText .. " -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800not understood|r"))
@@ -212,6 +218,6 @@ SlashCmdList["BETTERGEARING"] = function(input)
             BG:Print("    -> " .. (stats and BG:DescribeStats(stats) or "|cffff8800no stats understood|r"))
         end
     else
-        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, compare <spec|off>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, news, debug [link]")
+        BG:Print("commands: /bgear (tuning window), status, spec <name|auto>, compare <spec|off>, profile <id|auto>, view <character|class spec|off>, find (upgrades window), gear (gear swap window), fish, best [profile], save|wear|delete <set>, sets, set <stat> <value>, reset, news, unread, debug [link]")
     end
 end

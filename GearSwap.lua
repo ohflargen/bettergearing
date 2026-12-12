@@ -521,7 +521,7 @@ local FISHING_POLE_CLASS, FISHING_POLE_SUBCLASS = 2, 20
 local function FishingBonus(link)
     local bonus, found = 0, false
     for index, line in ipairs(BG:TooltipLines(link) or {}) do
-        local lower = (line.text or ""):lower()
+        local lower = BG:EnglishLine((line.text or ""):lower())
         if index > 1 and lower:find("fishing") and not lower:find("^requires") and not lower:find("^use:") then
             local number = lower:match("fishing[^%d]-(%d+)") or lower:match("(%d+)[^%d]-fishing")
             bonus = bonus + (tonumber(number) or 1)

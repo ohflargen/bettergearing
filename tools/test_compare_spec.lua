@@ -2,7 +2,7 @@
 -- Run from the BetterGearing folder: luajit tools/test_compare_spec.lua
 dofile("tools/wow_stubs.lua")
 UnitClass = function() return "Paladin", "PALADIN" end
-local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Stats.lua", "Score.lua", "Recipes.lua" })
+local BG = LoadAddon({ "Core.lua", "Profiles.lua", "Locale.lua", "Stats.lua", "Score.lua", "Recipes.lua" })
 BG.Print = function() end
 
 local failed = 0

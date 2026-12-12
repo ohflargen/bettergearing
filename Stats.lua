@@ -1,4 +1,5 @@
--- BetterGearing: read an item's stats by parsing its tooltip (enUS client text).
+-- BetterGearing: read an item's stats by parsing its tooltip (enUS client text; Locale.lua
+-- rewrites other clients' lines into that wording first).
 -- Forever shows hit/crit/etc. as green "Equip:" percentages that GetItemStats does not
 -- return, so the tooltip is the single source of truth here.
 local _, BG = ...
@@ -398,6 +399,21 @@ function BG:UsableBy(info, classFile)
     return true, needed
 end
 
+-- Tooltip lines with numbers that aren't stats (English wording, after BG:EnglishLine).
+local NOT_STAT_LINES = {
+    "^requires", "^durability", "^sell price", "^item level", "^%(%d+%) set", "^[%d%.]+ %- [%d%.]+",
+    "^[%d%.]+ damage", "^%+ ?[%d%.]+ ?%- ?[%d%.]+", "^speed", "^%d+ charges?", "^duration",
+    "^cooldown", "^%d+ slot", "^%d+ emplacements?", "^charges?", "^dur[ée]e",
+}
+local function NotAStat(lower)
+    for _, pattern in ipairs(NOT_STAT_LINES) do
+        if lower:find(pattern) then
+            return true
+        end
+    end
+    return false
+end
+
 local RANGED_LOC = {
     INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
 }
@@ -415,7 +431,7 @@ function BG:ItemUseText(link)
     local parts = {}
     for _, line in ipairs(lines) do
         local text = strtrim(line.text or "")
-        if text:lower():find("^use: ") then
+        if BG:EnglishLine(text:lower()):find("^use: ") then
             parts[#parts + 1] = text
         end
     end
@@ -441,7 +457,7 @@ function BG:GetItem(link)
         return nil
     end
     local info = {
-        link = link, name = name, equipLoc = equipLoc, stats = {}, unparsed = {},
+        link = link, name = name, equipLoc = equipLoc, stats = {}, unparsed = {}, unread = {},
         minLevel = minLevel or 0,       -- for the logged-in character (raised for mail/plate before 40)
         reqLevel = minLevel or 0,       -- as printed on the item
         classID = classID, subclassID = subclassID,
@@ -462,9 +478,10 @@ function BG:GetItem(link)
     local stats = info.stats
     local hardRed, typeRed = false, false
     for index, line in ipairs(lines) do
-        local text = (line.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(",", "")
-        local lower = strtrim(text):lower()
-        local speed = tostring(line.rightText or ""):lower():match("^speed ([%d%.]+)")
+        local text = BG:LocalNumbers((line.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")):gsub(",", "")
+        -- Non-English clients: the line in the English wording the patterns below expect.
+        local lower = BG:EnglishLine(strtrim(text):lower())
+        local speed = BG:EnglishLine(BG:LocalNumbers(tostring(line.rightText or "")):lower()):match("^speed ([%d%.]+)")
         if speed then
             info.speed = tonumber(speed)        -- weapon swing time, for weapon damage enchants
         end
@@ -515,6 +532,9 @@ function BG:GetItem(link)
             local value, school = lower:match("^%+?([%d%.]+) (%a+) spell damage$")
             if school and tonumber(value) then
                 Add(stats, "school:" .. school, tonumber(value))
+            elseif index > 1 and lower:find("%d") and not NotAStat(lower) then
+                -- A line with a number that wasn't read: listed by /bgear unread.
+                table.insert(info.unread, text)
             end
         end
     end
