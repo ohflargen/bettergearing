@@ -51,10 +51,46 @@ BG.STAT_BUDGET = {
     schools         : instead of school, { school = fraction of the spell damage weight }
                       for specs that cast from more than one school
     byLevel         : weights change while leveling. A list of { below = level, scale = { stat =
-                      factor } }, lowest level first: the first range the character is under scales
-                      those default weights (weights you set yourself are never scaled). From
-                      that level on, the weights are used as they are.
+                      factor }, weights = { stat = weight } }, lowest level first: the first range
+                      the character is under scales those default weights, or replaces them
+                      (weights you set yourself are never changed). From the last range's level
+                      on, the weights are used as they are.
+
+    The level ranges follow Classic talent tiers: tier N opens at level 10 + 5 * (N - 1) (tier 3 at
+    20, tier 4 at 25...), rows as in ClassCodex's Icy Veins data.
 ]]
+
+--[[ Level ranges shared by casters and healers (see byLevel above).
+    Spells learned before level 20 get only part of the spell power bonus (Classic: 3.75% less
+    for each level the spell is under 20), so spell power and healing are worth less early on.
+    wand: wand DPS weight while leveling (to 30), when the class levels with a wand between casts.
+    melee: melee weapon DPS weight before level 20, for casters who melee early (shamans). ]]
+local function CasterLevels(powers, wand, melee)
+    local function Scaled(factor)
+        local scale = {}
+        for _, stat in ipairs(powers) do
+            scale[stat] = factor
+        end
+        return scale
+    end
+    local early = {}
+    if wand then
+        early.rdps = wand
+    end
+    if melee then
+        early.dps = melee
+    end
+    local ranges = {
+        { below = 12, scale = Scaled(0.5), weights = early },
+        { below = 20, scale = Scaled(0.75), weights = early },
+    }
+    if wand then
+        ranges[#ranges + 1] = { below = 30, weights = { rdps = wand } }
+    end
+    return ranges
+end
+local SPELL_POWER = { "spdmg" }
+local HEALING = { "heal", "spdmg" }
 BG.SPECS = {
     HUNTER = {
         tabs = { "beast_mastery", "marksmanship", "survival" },
@@ -121,6 +157,12 @@ BG.SPECS = {
                             dps = 6, hit = 10, crit = 10, expertise = 8, str = 1, agi = 0.6,
                             ap = 0.45, haste = 5, sta = 0.45, armor = 0.02, hp5 = 0.3,
                         },
+                        -- Warriors get crit, not attack power, from agility. Crit pays off with
+                        -- Deep Wounds (tier 3, level 20) and Impale (tier 4, level 25).
+                        byLevel = {
+                            { below = 20, scale = { crit = 0.5, agi = 0.5 } },
+                            { below = 25, scale = { crit = 0.75, agi = 0.75 } },
+                        },
                     },
                 },
             },
@@ -133,6 +175,11 @@ BG.SPECS = {
                         weights = {
                             dps = 5, hit = 10, expertise = 9, crit = 9, str = 1, agi = 0.6,
                             ap = 0.45, haste = 6, sta = 0.45, armor = 0.02, hp5 = 0.3,
+                        },
+                        -- Crit pays off with Enrage (tier 3, level 20) and Flurry (tier 6, level 35).
+                        byLevel = {
+                            { below = 20, scale = { crit = 0.5, agi = 0.5 } },
+                            { below = 35, scale = { crit = 0.8, agi = 0.8 } },
                         },
                     },
                 },
@@ -180,6 +227,7 @@ BG.SPECS = {
                             heal = 1, spdmg = 0.05, int = 1, mp5 = 2, spellcrit = 8, spi = 0.3,
                             spellhaste = 4, sta = 0.3, armor = 0.005, dps = 0.05,
                         },
+                        byLevel = CasterLevels(HEALING),
                     },
                 },
             },
@@ -193,6 +241,11 @@ BG.SPECS = {
                             dps = 5, hit = 10, expertise = 9, str = 1, crit = 8, ap = 0.45,
                             spdmg = 0.3, agi = 0.5, sta = 0.5, int = 0.15, haste = 5,
                             spellcrit = 1, mp5 = 0.3, armor = 0.02, hp5 = 0.3,
+                        },
+                        -- Paladins get crit, not attack power, from agility. Crit pays off
+                        -- with Vengeance (tier 5, level 30).
+                        byLevel = {
+                            { below = 30, scale = { crit = 0.5, agi = 0.5 } },
                         },
                     },
                 },
@@ -227,6 +280,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.5, spi = 0.3, mp5 = 1,
                             spellhaste = 6, sta = 0.3, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 1.5),
                     },
                 },
             },
@@ -240,6 +294,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 9, int = 0.45, spi = 0.25, mp5 = 0.9,
                             spellhaste = 6, sta = 0.3, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 1.5),
                     },
                 },
             },
@@ -253,6 +308,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 6, int = 0.5, spi = 0.3, mp5 = 1,
                             spellhaste = 5, sta = 0.35, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 1.5),
                     },
                 },
             },
@@ -272,6 +328,7 @@ BG.SPECS = {
                             heal = 1, spdmg = 0.3, mp5 = 2.2, int = 0.9, spi = 0.7,
                             spellcrit = 5, spellhaste = 4, spellhit = 2, sta = 0.3, armor = 0.005, rdps = 0.05,
                         },
+                        byLevel = CasterLevels(HEALING, 2.5),
                     },
                 },
             },
@@ -285,6 +342,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 3, spi = 0.5, sta = 0.4, int = 0.3,
                             mp5 = 0.8, spellhaste = 5, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 2.5),
                     },
                 },
             },
@@ -298,6 +356,7 @@ BG.SPECS = {
                             heal = 1.2, spdmg = 0.1, mp5 = 2.5, spi = 0.8, int = 0.8,
                             spellcrit = 5, spellhaste = 4, sta = 0.25, armor = 0.005, rdps = 0.05,
                         },
+                        byLevel = CasterLevels(HEALING),
                     },
                 },
             },
@@ -316,6 +375,12 @@ BG.SPECS = {
                         weights = {
                             dps = 5, hit = 10, crit = 10, expertise = 9, agi = 1, str = 0.5,
                             ap = 0.45, haste = 6, sta = 0.4, armor = 0.02, hp5 = 0.3, rdps = 0.3,
+                        },
+                        -- Crit pays off with Lethality (tier 3, level 20) and Seal Fate (tier 6,
+                        -- level 35). Agility also gives rogues attack power, so it stays.
+                        byLevel = {
+                            { below = 20, scale = { crit = 0.6 } },
+                            { below = 35, scale = { crit = 0.8 } },
                         },
                     },
                 },
@@ -362,6 +427,8 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.5, mp5 = 1.2, spi = 0.2,
                             spellhaste = 5, heal = 0.05, sta = 0.35, armor = 0.005, dps = 0.1,
                         },
+                        -- Shamans melee a good part of the time before level 20.
+                        byLevel = CasterLevels(SPELL_POWER, nil, 3),
                     },
                 },
             },
@@ -378,9 +445,9 @@ BG.SPECS = {
                             sta = 0.45, armor = 0.02, hp5 = 0.3,
                         },
                         -- Shamans get no attack power from agility, only crit (and armor), and
-                        -- before Flurry (talent tier 5, level 30) a crit is just one bigger hit.
+                        -- before Flurry (tier 4, level 25) a crit is just one bigger hit.
                         byLevel = {
-                            { below = 30, scale = { agi = 0.35, crit = 0.35 } },
+                            { below = 25, scale = { agi = 0.35, crit = 0.35 } },
                         },
                     },
                 },
@@ -395,6 +462,7 @@ BG.SPECS = {
                             heal = 1, spdmg = 0.05, mp5 = 2.5, int = 0.9, spellcrit = 6, spi = 0.4,
                             spellhaste = 4, sta = 0.3, armor = 0.005, dps = 0.05,
                         },
+                        byLevel = CasterLevels(HEALING),
                     },
                 },
             },
@@ -414,6 +482,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 3, sta = 0.6, spi = 0.4, int = 0.35,
                             spellhaste = 5, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 2.5),
                     },
                 },
             },
@@ -427,6 +496,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 5, sta = 0.8, int = 0.35, spi = 0.3,
                             spellhaste = 5, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 2.5),
                     },
                 },
             },
@@ -440,6 +510,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 9, sta = 0.5, int = 0.4, spi = 0.25,
                             spellhaste = 6, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
+                        byLevel = CasterLevels(SPELL_POWER, 2.5),
                     },
                 },
             },
@@ -459,6 +530,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.5, spi = 0.3, mp5 = 1,
                             spellhaste = 5, heal = 0.05, sta = 0.35, armor = 0.01,
                         },
+                        byLevel = CasterLevels(SPELL_POWER),
                     },
                 },
             },
@@ -497,6 +569,7 @@ BG.SPECS = {
                             heal = 1, spdmg = 0.05, mp5 = 2.2, spi = 0.8, int = 0.8,
                             spellcrit = 4, spellhaste = 4, sta = 0.3, armor = 0.005,
                         },
+                        byLevel = CasterLevels(HEALING),
                     },
                 },
             },
@@ -795,34 +868,43 @@ end
 
 --[[ Weights (defaults + saved overrides) ]]--
 
--- Factor for a default weight at a character level (see byLevel above): 1 without a level.
-local function LevelScale(profile, stat, level)
+-- The byLevel range a character of that level is in, or nil (no level, or past every range).
+local function LevelRange(profile, level)
     if not (level and profile.byLevel) then
-        return 1
+        return nil
     end
     for _, range in ipairs(profile.byLevel) do
         if level < range.below then
-            return range.scale[stat] or 1
+            return range
         end
     end
-    return 1
 end
 
--- Short note for the stat weights window when a level scales some of a profile's weights:
--- "Agi, % crit x0.35 until 30", or nil.
-function BG:LevelNote(profile, level)
-    for _, range in ipairs(profile.byLevel or {}) do
-        if level < range.below then
-            local parts = {}
-            for _, stat in ipairs(self.STAT_ORDER) do
-                local factor = range.scale[stat]
-                if factor then
-                    parts[#parts + 1] = string.format("%s x%g", self.STAT_SHORT[stat], factor)
-                end
-            end
-            return #parts > 0 and (table.concat(parts, ", ") .. " until " .. range.below) or nil
-        end
+-- A default weight at a character level (see byLevel above).
+local function DefaultWeight(profile, stat, level)
+    local value = profile.weights[stat] or 0
+    local range = LevelRange(profile, level)
+    if not range then
+        return value
     end
+    if range.weights and range.weights[stat] then
+        return range.weights[stat]
+    end
+    return value * (range.scale and range.scale[stat] or 1)
+end
+
+-- For the stat weights window, which shows full weights: when a character's level changes this
+-- stat's weight, returns the weight at that level and the level it stops at, else nil.
+function BG:LevelChange(profile, stat, level)
+    if self:IsOverridden(profile, stat) then
+        return nil
+    end
+    local range = LevelRange(profile, level)
+    local changed = range and ((range.weights and range.weights[stat]) or (range.scale and range.scale[stat]))
+    if not changed then
+        return nil
+    end
+    return DefaultWeight(profile, stat, level), range.below
 end
 
 -- BG:GetWeight(profile, stat[, level]): the weight for a character of that level; without a
@@ -843,7 +925,7 @@ function BG:GetWeight(profile, stat, level)
     if value ~= nil then
         return value
     end
-    return (profile.weights[stat] or 0) * LevelScale(profile, stat, level)
+    return DefaultWeight(profile, stat, level)
 end
 
 function BG:IsOverridden(profile, stat)

@@ -41,18 +41,22 @@ local function RefreshRows()
     end
     window.profileButton:SetText(shownProfile.label)
     local active = BG:GetActiveProfile()
-    local status = shownProfile == active and "|cff40ff40Active|r" or "|cffaaaaaaNot active|r"
-    -- The boxes show full weights; say which ones your level scales for now.
-    local note = BG:LevelNote(shownProfile, UnitLevel("player") or 1)
-    window.status:SetText(note and (status .. "  |cffffd100" .. note .. "|r") or status)
+    window.status:SetText(shownProfile == active and "|cff40ff40Active|r" or "|cffaaaaaaNot active|r")
+    local level = UnitLevel("player") or 1
     for _, row in ipairs(rows) do
         local value = BG:GetWeight(shownProfile, row.stat)
         if not row.box:HasFocus() then   -- don't overwrite a weight being typed
             row.box:SetText(FormatWeight(value))
             row.box:SetCursorPosition(0)
         end
+        -- The boxes show full weights; a weight your level changes is blue, with the value in a tooltip.
+        local now, untilLevel = BG:LevelChange(shownProfile, row.stat, level)
+        row.levelNote = now and string.format("At level %d this counts as %s, until level %d.",
+            level, FormatWeight(now), untilLevel) or nil
         if BG:IsOverridden(shownProfile, row.stat) then
             row.label:SetTextColor(1, 0.82, 0)      -- changed from default
+        elseif now then
+            row.label:SetTextColor(0.4, 0.73, 1)    -- different at your level
         elseif value == 0 then
             row.label:SetTextColor(0.5, 0.5, 0.5)   -- ignored stat
         else
@@ -181,7 +185,7 @@ local function Build()
     hint:SetPoint("TOPLEFT", 18, -62)
     hint:SetWidth(430)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Value of one point of each stat (percent stats: per 1%). 0 = ignored. Press Enter to apply. Gold = changed from default.")
+    hint:SetText("Value of one point of each stat (percent stats: per 1%). 0 = ignored. Press Enter to apply. Gold = changed from default, blue = different at your level.")
 
     local explain = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     explain:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
@@ -218,6 +222,15 @@ local function Build()
         row.box:SetScript("OnEditFocusLost", function()
             Commit(row)
         end)
+        row.box:SetScript("OnEnter", function(self)
+            if row.levelNote then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(BG.STAT_LABELS[stat])
+                GameTooltip:AddLine(row.levelNote, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        row.box:SetScript("OnLeave", GameTooltip_Hide)
         rows[#rows + 1] = row
     end
 
