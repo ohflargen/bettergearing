@@ -24,6 +24,19 @@ local WELCOME = {
 -- New features per version, newest first. Versions with only fixes need no entry: no panel then.
 local NEWS = {
     {
+        version = "0.11.0",
+        items = {
+            { "Upgrades for your alts: the tooltip lists your other characters an item would be an upgrade for, and bag arrows turn |cff66bbffblue|r for items only an alt gains from.",
+                "Hover any piece of gear. My alts... in /bgear; or /bgear alts" },
+            { "Weights follow your level: early on, spell power, Agility and crit count less until the talents and spells that use them, and wands count more for casters. A weight your level changes is shown in blue.",
+                "/bgear, point at a blue weight" },
+            { "Paladins: a shield scores gear for Protection, a two-hander for Retribution.",
+                "/bgear spec auto" },
+            { "French clients: item stats are read from French tooltips.",
+                "/bgear unread lists lines it couldn't read" },
+        },
+    },
+    {
         version = "0.10.0",
         items = {
             { "Secondary spec: judge gear for a second spec too (prot and ret on one paladin). Tooltips show both verdicts, and upgrade lists add its upgrades in orange.",

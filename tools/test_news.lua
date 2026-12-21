@@ -55,13 +55,13 @@ end
 Check("New install opens", Run(true, nil, nil, false))
 local text = LastBody()
 Check("New install: features, no 'New in'", text:find("What BetterGearing does") and not text:find("New in"))
-Check("Seen version saved (unbuilt copy counts as newest)", BetterGearingDB.newsSeen == "0.10.0")
+Check("Seen version saved (unbuilt copy counts as newest)", BetterGearingDB.newsSeen == "0.11.0")
 
 Check("Existing user without the panel before: opens", Run(false, nil, nil, false))
 text = LastBody()
-Check("  with 'New in 0.10.0' and the features", text:find("New in 0.10.0") and text:find("What BetterGearing does"))
+Check("  with 'New in 0.11.0' and the features", text:find("New in 0.11.0") and text:find("What BetterGearing does"))
 
-Check("Same version again: stays closed", not Run(false, "0.10.0", nil, false))
+Check("Same version again: stays closed", not Run(false, "0.11.0", nil, false))
 
 version = "v0.10.1"
 Check("Fix-only update (no entry): stays closed", not Run(false, "0.10.0", nil, false))
@@ -76,8 +76,13 @@ Check("Turned off: stays closed", not Run(false, "0.9.0", true, false))
 Check("  still remembers the version", BetterGearingDB.newsSeen == "0.10.0")
 Check("/bgear news opens even when turned off", Run(false, "0.10.0", true, true))
 
-version = "v0.11.0-beta1"
-Check("Beta version parsed, opens nothing new past 0.10.0", not Run(false, "0.10.0", nil, false))
+version = "v0.11.0"
+Check("Update from 0.10.0 to 0.11.0 opens", Run(false, "0.10.0", nil, false))
+text = LastBody()
+Check("  with 'New in 0.11.0' only", text:find("New in 0.11.0") and not text:find("New in 0.10.0"))
+
+version = "v0.12.0-beta1"
+Check("Beta version parsed, opens nothing new past 0.11.0", not Run(false, "0.11.0", nil, false))
 
 print(failed == 0 and "all passed" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

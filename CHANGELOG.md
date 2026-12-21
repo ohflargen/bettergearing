@@ -1,6 +1,6 @@
 # BetterGearing
 
-## Unreleased
+## v0.11.0
 
 - **Upgrades for your alts.** Hover an item and the tooltip lists your other characters it would be an upgrade for, with the gain ("Vudu (13 Affliction Warlock) upgrade +2.4", or "at level 15" when it's for a few levels later). In Bagnon, items that are only an upgrade for an alt get a blue arrow; green (an upgrade for the character you're on) and orange (your other profile) come first. Items bound to the character you're on are left out, since they can't be mailed, and only alts on the same realm and faction count. Each alt is judged by its spec, level and gear as of its last login, so log in on each alt once. Turn it off with "Show upgrades for my alts" in the stat weights window (`/bgear`) or `/bgear alts off`; `/bgear alts` lists the alts it checks.
 - **My alts...** button in the stat weights window: your saved characters with when each was last played. The game doesn't tell addons when a character is deleted, so remove a deleted one there (point at it, pick Forget) or with `/bgear alts forget <name>`. A forgotten character that logs in again is saved again.

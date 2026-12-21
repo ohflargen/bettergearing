@@ -8,7 +8,9 @@ Spec-aware Pawn replacement for WoW Forever. Tooltip verdicts and upgrade arrows
 
 - **Tooltip verdict on every piece of gear**: upgrade, worse, about the same, or equipped, with the stat changes that decided it and the gain as a percentage of your whole kit.
 - **Staff or one-hander and off hand?** A two-hander is weighed against both hands together. While you hold one, a one-hander or off hand is weighed together with the best partner in your bags, named in the tooltip, against the best you already have: the two-hander, or the best pair your bags already make.
+- **Upgrades for your alts**: the tooltip also lists your other characters (same realm and faction) an item would be an upgrade for, judged by each alt's spec, level and gear. In Bagnon, items only an alt gains from get a blue arrow.
 - **Upgrade arrows** on Bagnon bag slots, quest rewards, recipes in the profession window, and recipes you haven't learned yet at a profession trainer.
+- **Weights that follow your level**: while leveling, spell power counts less for low-rank spells, wands count more for casters, and Agility and crit count less until the talents that use them (Flurry, Deep Wounds, Vengeance...). Each character is scored at its own level.
 - **Gear swap window** (`/bgear gear`): one click for your fishing gear and back, the best gear in your bags for any profile of your class, and saved gear sets.
 - **The BetterGearing window** lists upgrades in five views: crafted gear, enchants, food and elixirs, dungeon drops, and the Auction House (see below).
 - **Crafting help**: see at a glance which recipes are worth making, and for whom.
