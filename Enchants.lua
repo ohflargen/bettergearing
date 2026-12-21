@@ -178,7 +178,7 @@ local function BestSlot(self, stats, targets, who, profiles, every)
                 local new = WithDps(stats, item)
                 local current = WithDps(self:ParseEffectText(item.enchantText) or {}, item)
                 local delta, profile, other = BestGain(profiles, function(p)
-                    return self:Score({ stats = new }, p) - self:Score({ stats = current }, p)
+                    return self:Score({ stats = new }, p, who.level) - self:Score({ stats = current }, p, who.level)
                 end)
                 local entry = delta and {
                     delta = delta, profile = profile, other = other, slotLabel = target.label,
@@ -292,7 +292,7 @@ function BG:EvaluateConsumable(candidate, who, profiles)
     end
     stats = WithDps(stats, nil)
     local delta, profile, other = BestGain(profiles, function(p)
-        return self:Score({ stats = stats }, p)
+        return self:Score({ stats = stats }, p, level)
     end)
     if not delta then
         return nil

@@ -41,7 +41,10 @@ local function RefreshRows()
     end
     window.profileButton:SetText(shownProfile.label)
     local active = BG:GetActiveProfile()
-    window.status:SetText(shownProfile == active and "|cff40ff40Active|r" or "|cffaaaaaaNot active|r")
+    local status = shownProfile == active and "|cff40ff40Active|r" or "|cffaaaaaaNot active|r"
+    -- The boxes show full weights; say which ones your level scales for now.
+    local note = BG:LevelNote(shownProfile, UnitLevel("player") or 1)
+    window.status:SetText(note and (status .. "  |cffffd100" .. note .. "|r") or status)
     for _, row in ipairs(rows) do
         local value = BG:GetWeight(shownProfile, row.stat)
         if not row.box:HasFocus() then   -- don't overwrite a weight being typed

@@ -108,10 +108,12 @@ function BG:PlayerWho()
     }
 end
 
-function BG:Score(info, profile)
+-- BG:Score(info, profile[, level]): with a level, weights for a character of that level (byLevel
+-- in Profiles.lua).
+function BG:Score(info, profile, level)
     local total = 0
     for stat, value in pairs(info.stats) do
-        total = total + value * self:GetWeight(profile, stat)
+        total = total + value * self:GetWeight(profile, stat, level)
     end
     return total
 end
@@ -182,7 +184,7 @@ function BG:TotalScore(profile, who)
             return nil
         end
         if equipped then
-            total = total + self:Score(equipped, profile)
+            total = total + self:Score(equipped, profile, who.level)
         end
     end
     return total
@@ -318,14 +320,15 @@ local function TwoHandPair(info, link, profile, who)
         return nil
     end
     local hands = UsableBagHands(link, who)
+    local level = who.level
 
     -- What they have now: the two-hander, or the best pair from the bags alone.
-    local base, against = BG:Score(main, profile), { main }
+    local base, against = BG:Score(main, profile, level), { main }
     for _, first in ipairs(hands) do
         if MAIN_HAND_LOCS[first.equipLoc] then
             for _, second in ipairs(hands) do
                 if second ~= first and FitsOffHand(second.equipLoc, profile, who) then
-                    local score = BG:Score(first, profile) + BG:Score(second, profile)
+                    local score = BG:Score(first, profile, level) + BG:Score(second, profile, level)
                     if score > base then
                         base, against = score, { first, second }
                     end
@@ -334,7 +337,7 @@ local function TwoHandPair(info, link, profile, who)
         end
     end
 
-    local itemScore = BG:Score(info, profile)
+    local itemScore = BG:Score(info, profile, level)
     local best
     for _, partner in ipairs(hands) do
         -- Which hand the partner would go in (off hand first when either works).
@@ -344,7 +347,7 @@ local function TwoHandPair(info, link, profile, who)
         elseif asOff and MAIN_HAND_LOCS[partner.equipLoc] then
             hand = "main"
         end
-        local delta = hand and itemScore + BG:Score(partner, profile) - base
+        local delta = hand and itemScore + BG:Score(partner, profile, level) - base
         if delta and (not best or delta > best.delta) then
             best = { delta = delta, base = base, partner = partner, partnerHand = hand, against = against }
         end
@@ -376,6 +379,7 @@ end
                   is paired with to replace it (delta and diffs are for the pair), else nil
       partnerHand : "main" or "off", the hand the partner would go in
       upgrade   : true when it should get an arrow for this profile
+      whoLevel  : the character's level the weights were taken at (for DescribeDiffs)
 ]]
 function BG:Compare(link, profile, who)
     who = who or self:PlayerWho()
@@ -387,7 +391,7 @@ function BG:Compare(link, profile, who)
         return { reason = "notgear" }      -- profession tools are never judged as gear (Stats.lua)
     end
 
-    local result = { score = self:Score(info, profile) }
+    local result = { score = self:Score(info, profile, who.level), whoLevel = who.level }
     local usable, needLevel, training
     if who.isPlayer then
         usable, needLevel, training = not info.unusable, info.minLevel, info.needsTraining
@@ -433,7 +437,7 @@ function BG:Compare(link, profile, who)
                 if ItemKey(equipped.link) == key then
                     same = true
                 end
-                base = base + self:Score(equipped, profile)
+                base = base + self:Score(equipped, profile, who.level)
                 for stat, value in pairs(equipped.stats) do
                     diffs[stat] = (diffs[stat] or 0) - value
                 end
@@ -476,7 +480,7 @@ function BG:DescribeDiffs(result, profile, maxParts)
     end
     local parts = {}
     for stat, change in pairs(result.diffs) do
-        local weighted = change * self:GetWeight(profile, stat)
+        local weighted = change * self:GetWeight(profile, stat, result.whoLevel)
         if math.abs(weighted) > 0.05 then
             table.insert(parts, { stat = stat, change = change, weighted = weighted })
         end

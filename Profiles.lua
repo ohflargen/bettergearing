@@ -50,6 +50,10 @@ BG.STAT_BUDGET = {
     school          : spell school whose school-only spell damage counts as spell damage
     schools         : instead of school, { school = fraction of the spell damage weight }
                       for specs that cast from more than one school
+    byLevel         : weights change while leveling. A list of { below = level, scale = { stat =
+                      factor } }, lowest level first: the first range the character is under scales
+                      those default weights (weights you set yourself are never scaled). From
+                      that level on, the weights are used as they are.
 ]]
 BG.SPECS = {
     HUNTER = {
@@ -367,10 +371,16 @@ BG.SPECS = {
                     {
                         id = "dps", label = "Enhancement Shaman",
                         -- weapon damage > hit > expertise > crit > strength > agility
+                        -- 1 DPS = 14 AP = 6.3 points at ap = 0.45, so dps matches ap.
                         weights = {
-                            dps = 5.5, hit = 10, expertise = 9, crit = 9, str = 1, agi = 0.7,
+                            dps = 6.3, hit = 10, expertise = 9, crit = 9, str = 1, agi = 0.7,
                             ap = 0.45, haste = 6, int = 0.25, mp5 = 0.4, spdmg = 0.15,
                             sta = 0.45, armor = 0.02, hp5 = 0.3,
+                        },
+                        -- Shamans get no attack power from agility, only crit (and armor), and
+                        -- before Flurry (talent tier 5, level 30) a crit is just one bigger hit.
+                        byLevel = {
+                            { below = 30, scale = { agi = 0.35, crit = 0.35 } },
                         },
                     },
                 },
@@ -785,7 +795,39 @@ end
 
 --[[ Weights (defaults + saved overrides) ]]--
 
-function BG:GetWeight(profile, stat)
+-- Factor for a default weight at a character level (see byLevel above): 1 without a level.
+local function LevelScale(profile, stat, level)
+    if not (level and profile.byLevel) then
+        return 1
+    end
+    for _, range in ipairs(profile.byLevel) do
+        if level < range.below then
+            return range.scale[stat] or 1
+        end
+    end
+    return 1
+end
+
+-- Short note for the stat weights window when a level scales some of a profile's weights:
+-- "Agi, % crit x0.35 until 30", or nil.
+function BG:LevelNote(profile, level)
+    for _, range in ipairs(profile.byLevel or {}) do
+        if level < range.below then
+            local parts = {}
+            for _, stat in ipairs(self.STAT_ORDER) do
+                local factor = range.scale[stat]
+                if factor then
+                    parts[#parts + 1] = string.format("%s x%g", self.STAT_SHORT[stat], factor)
+                end
+            end
+            return #parts > 0 and (table.concat(parts, ", ") .. " until " .. range.below) or nil
+        end
+    end
+end
+
+-- BG:GetWeight(profile, stat[, level]): the weight for a character of that level; without a
+-- level, the profile's full weights (the stat weights window shows those).
+function BG:GetWeight(profile, stat, level)
     -- "school:arcane" etc: spell damage for one school only. Worth the profile's spell
     -- damage weight times that school's share for the profile, nothing for other schools.
     local school = stat:match("^school:(.+)$")
@@ -794,14 +836,14 @@ function BG:GetWeight(profile, stat)
         if not share then
             return 0
         end
-        return share * self:GetWeight(profile, "spdmg")
+        return share * self:GetWeight(profile, "spdmg", level)
     end
     local overrides = BetterGearingDB and BetterGearingDB.weights[profile.key]
     local value = overrides and overrides[stat]
     if value ~= nil then
         return value
     end
-    return profile.weights[stat] or 0
+    return (profile.weights[stat] or 0) * LevelScale(profile, stat, level)
 end
 
 function BG:IsOverridden(profile, stat)

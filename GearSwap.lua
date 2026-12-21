@@ -749,15 +749,15 @@ local function FitsOffHand(loc, profile, dualWield)
     return loc == "INVTYPE_HOLDABLE" or loc == "INVTYPE_SHIELD"
 end
 
---[[ BG:PlanBestGear(candidates, profile, dualWield)
+--[[ BG:PlanBestGear(candidates, profile, dualWield[, level])
     candidates: items the character can wear now, { info, key, id, unique, worn = slot or nil }, each
     physical copy once. Picks the highest-scoring item per slot; rings and trinkets as the best two
     (never two copies of a Unique item); a two-hander against the best main hand + off hand pair.
     Returns picks = { [slot] = candidate } (no off hand when the pick is a two-hander), and the total
     score of the picks. ]]
-function BG:PlanBestGear(candidates, profile, dualWield)
+function BG:PlanBestGear(candidates, profile, dualWield, level)
     local function Value(candidate)
-        return self:Score(candidate.info, profile) + (candidate.worn and TIE or 0)
+        return self:Score(candidate.info, profile, level) + (candidate.worn and TIE or 0)
     end
     local picks, total = {}, 0
     local bySlot, byPair = {}, {}
@@ -899,7 +899,8 @@ function BG:EquipBestGear(profile)
         self:Print("no profile for your spec, nothing to score with.")
         return false
     end
-    local dualWield = self:PlayerWho().dualWield
+    local player = self:PlayerWho()
+    local dualWield = player.dualWield
     local all, pending = Wearables()
     -- Profession tools in the bags (pickaxe, fishing pole) are never picked as gear; one that is
     -- worn stays a candidate, so its slot isn't emptied.
@@ -909,7 +910,7 @@ function BG:EquipBestGear(profile)
             items[#items + 1] = candidate
         end
     end
-    local picks, total = self:PlanBestGear(items, profile, dualWield)
+    local picks, total = self:PlanBestGear(items, profile, dualWield, player.level)
     local wants = {}
     for slot, candidate in pairs(picks) do
         wants[slot] = Want(candidate.link)
