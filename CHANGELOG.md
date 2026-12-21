@@ -10,7 +10,7 @@
   - **Wands:** mages, warlocks, Shadow Priests and Discipline Priests count wand DPS much higher until level 30, since wands do much of the damage while leveling.
   - **Elemental Shamans:** melee weapon DPS counts more below level 20, since shamans melee a lot early on.
   - **Agility and crit before the talents that use them:** for Enhancement Shamans until Flurry (level 25), Arms Warriors until Deep Wounds and Impale (20 and 25), Fury Warriors until Enrage and Flurry (20 and 35) and Retribution Paladins until Vengeance (30). For Assassination Rogues, only crit, until Lethality and Seal Fate (20 and 35). Shamans, warriors and paladins get no attack power from Agility, only crit.
-- Enhancement Shaman: melee weapon DPS is worth 6.3 (was 5.5), to match the attack power weight (14 attack power = 1 DPS). Higher-DPS weapons now beat slower ones with a few stats more often.
+- Enhancement Shaman: melee weapon DPS is worth 6.3 (was 5.5), to match the attack power weight (14 attack power = 1 DPS). A weapon with more DPS now beats one with a little less DPS and a few stats more often.
 - Profession tools (Mining Pick, Blacksmith Hammer, Skinning Knife, Arclight Spanner, fishing poles) are no longer judged as gear: no upgrade arrows or verdicts, no place in the upgrade lists, and "Best gear for" won't equip one from your bags. The fishing gear swap still uses fishing poles.
 
 ## v0.11.0-beta1
