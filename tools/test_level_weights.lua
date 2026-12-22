@@ -73,6 +73,19 @@ Check("Healer: spirit untouched", BG:GetWeight(holy, "spi", 10) == BG:GetWeight(
 local ele = BG:ProfilesFor("SHAMAN", "elemental")[1]
 Check("Elemental level 15: melee weapon DPS 3", BG:GetWeight(ele, "dps", 15) == 3)
 Check("Elemental level 20: melee weapon DPS back to 0.1", BG:GetWeight(ele, "dps", 20) == 0.1)
+Check("Elemental level 15: mana stats held, spell power scaled", BG:GetWeight(ele, "int", 15) == 0.5
+    and BG:GetWeight(ele, "mp5", 15) == 1.2 and BG:GetWeight(ele, "spdmg", 15) == 0.75)
+Check("Elemental level 29: mana stats still held", BG:GetWeight(ele, "int", 29) == 0.5
+    and BG:GetWeight(ele, "spi", 29) == 0.2 and BG:GetWeight(ele, "spdmg", 29) == 1)
+Check("Elemental level 30 (Call of Thunder): cheaper mana stats", BG:GetWeight(ele, "int", 30) == 0.35
+    and BG:GetWeight(ele, "mp5", 30) == 0.8 and BG:GetWeight(ele, "spi", 30) == 0.15)
+
+local arms = BG:ProfilesFor("WARRIOR", "arms")[1]
+Check("Arms level 15: weapon DPS 6.3, crit halved", BG:GetWeight(arms, "dps", 15) == 6.3
+    and BG:GetWeight(arms, "crit", 15) == 5)
+Check("Arms level 30: weapon DPS 6.3, full crit", BG:GetWeight(arms, "dps", 30) == 6.3
+    and BG:GetWeight(arms, "crit", 30) == 10)
+Check("Arms level 40 (Mortal Strike): weapon DPS 7", BG:GetWeight(arms, "dps", 40) == 7)
 
 -- Every range of every profile: rising levels, and only stats the addon knows.
 local known = {}

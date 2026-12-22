@@ -63,29 +63,48 @@ BG.STAT_BUDGET = {
 --[[ Level ranges shared by casters and healers (see byLevel above).
     Spells learned before level 20 get only part of the spell power bonus (Classic: 3.75% less
     for each level the spell is under 20), so spell power and healing are worth less early on.
-    wand: wand DPS weight while leveling (to 30), when the class levels with a wand between casts.
-    melee: melee weapon DPS weight before level 20, for casters who melee early (shamans). ]]
-local function CasterLevels(powers, wand, melee)
-    local function Scaled(factor)
-        local scale = {}
+    options (all optional):
+      wand  : wand DPS weight while leveling (to 30), when the class levels with a wand between casts
+      melee : melee weapon DPS weight before level 20, for casters who melee early (shamans)
+      hold  : more weights held until a level, { { below = level, weights = { stat = weight } } },
+              for weights a talent changes (the profile's weights are the ones after it) ]]
+local function CasterLevels(powers, options)
+    options = options or {}
+    local hold = {}
+    if options.wand then
+        hold[#hold + 1] = { below = 30, weights = { rdps = options.wand } }
+    end
+    if options.melee then
+        hold[#hold + 1] = { below = 20, weights = { dps = options.melee } }
+    end
+    for _, entry in ipairs(options.hold or {}) do
+        hold[#hold + 1] = entry
+    end
+
+    -- One range per level where something changes: 12 and 20 for spell power, and each held weight's.
+    local levels, seen = { 12, 20 }, { [12] = true, [20] = true }
+    for _, entry in ipairs(hold) do
+        if not seen[entry.below] then
+            levels[#levels + 1], seen[entry.below] = entry.below, true
+        end
+    end
+    table.sort(levels)
+
+    local ranges = {}
+    for _, below in ipairs(levels) do
+        local factor = (below <= 12 and 0.5) or (below <= 20 and 0.75) or nil
+        local scale, weights = {}, {}
         for _, stat in ipairs(powers) do
             scale[stat] = factor
         end
-        return scale
-    end
-    local early = {}
-    if wand then
-        early.rdps = wand
-    end
-    if melee then
-        early.dps = melee
-    end
-    local ranges = {
-        { below = 12, scale = Scaled(0.5), weights = early },
-        { below = 20, scale = Scaled(0.75), weights = early },
-    }
-    if wand then
-        ranges[#ranges + 1] = { below = 30, weights = { rdps = wand } }
+        for _, entry in ipairs(hold) do
+            if below <= entry.below then
+                for stat, weight in pairs(entry.weights) do
+                    weights[stat] = weight
+                end
+            end
+        end
+        ranges[#ranges + 1] = { below = below, scale = scale, weights = weights }
     end
     return ranges
 end
@@ -154,14 +173,18 @@ BG.SPECS = {
                         id = "dps", label = "Arms Warrior",
                         -- two-hand weapon damage > hit > crit > expertise > strength
                         weights = {
-                            dps = 6, hit = 10, crit = 10, expertise = 8, str = 1, agi = 0.6,
+                            dps = 7, hit = 10, crit = 10, expertise = 8, str = 1, agi = 0.6,
                             ap = 0.45, haste = 5, sta = 0.45, armor = 0.02, hp5 = 0.3,
                         },
                         -- Warriors get crit, not attack power, from agility. Crit pays off with
                         -- Deep Wounds (tier 3, level 20) and Impale (tier 4, level 25).
+                        -- Mortal Strike (tier 7, level 40) does 150% weapon damage since the
+                        -- December 2026 hotfix, so weapon DPS beats attack power from then on;
+                        -- before it, weapon DPS matches attack power (14 AP = 1 DPS = 6.3).
                         byLevel = {
-                            { below = 20, scale = { crit = 0.5, agi = 0.5 } },
-                            { below = 25, scale = { crit = 0.75, agi = 0.75 } },
+                            { below = 20, scale = { crit = 0.5, agi = 0.5 }, weights = { dps = 6.3 } },
+                            { below = 25, scale = { crit = 0.75, agi = 0.75 }, weights = { dps = 6.3 } },
+                            { below = 40, weights = { dps = 6.3 } },
                         },
                     },
                 },
@@ -280,7 +303,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.5, spi = 0.3, mp5 = 1,
                             spellhaste = 6, sta = 0.3, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 1.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 1.5 }),
                     },
                 },
             },
@@ -294,7 +317,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 9, int = 0.45, spi = 0.25, mp5 = 0.9,
                             spellhaste = 6, sta = 0.3, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 1.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 1.5 }),
                     },
                 },
             },
@@ -308,7 +331,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 6, int = 0.5, spi = 0.3, mp5 = 1,
                             spellhaste = 5, sta = 0.35, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 1.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 1.5 }),
                     },
                 },
             },
@@ -328,7 +351,7 @@ BG.SPECS = {
                             heal = 1, spdmg = 0.3, mp5 = 2.2, int = 0.9, spi = 0.7,
                             spellcrit = 5, spellhaste = 4, spellhit = 2, sta = 0.3, armor = 0.005, rdps = 0.05,
                         },
-                        byLevel = CasterLevels(HEALING, 2.5),
+                        byLevel = CasterLevels(HEALING, { wand = 2.5 }),
                     },
                 },
             },
@@ -342,7 +365,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 3, spi = 0.5, sta = 0.4, int = 0.3,
                             mp5 = 0.8, spellhaste = 5, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 2.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 2.5 }),
                     },
                 },
             },
@@ -424,11 +447,16 @@ BG.SPECS = {
                         id = "dps", label = "Elemental Shaman", school = "nature",
                         -- spell power > spell hit > crit > intellect > mp5
                         weights = {
-                            spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.5, mp5 = 1.2, spi = 0.2,
+                            spdmg = 1, spellhit = 10, spellcrit = 8, int = 0.35, mp5 = 0.8, spi = 0.15,
                             spellhaste = 5, heal = 0.05, sta = 0.35, armor = 0.005, dps = 0.1,
                         },
-                        -- Shamans melee a good part of the time before level 20.
-                        byLevel = CasterLevels(SPELL_POWER, nil, 3),
+                        -- Shamans melee a good part of the time before level 20. Call of Thunder
+                        -- (tier 5, level 30; December 2026 hotfix) halves Lightning Bolt's and
+                        -- Chain Lightning's mana cost, so mana stats count more before it.
+                        byLevel = CasterLevels(SPELL_POWER, {
+                            melee = 3,
+                            hold = { { below = 30, weights = { int = 0.5, mp5 = 1.2, spi = 0.2 } } },
+                        }),
                     },
                 },
             },
@@ -482,7 +510,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 3, sta = 0.6, spi = 0.4, int = 0.35,
                             spellhaste = 5, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 2.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 2.5 }),
                     },
                 },
             },
@@ -496,7 +524,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 5, sta = 0.8, int = 0.35, spi = 0.3,
                             spellhaste = 5, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 2.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 2.5 }),
                     },
                 },
             },
@@ -510,7 +538,7 @@ BG.SPECS = {
                             spdmg = 1, spellhit = 10, spellcrit = 9, sta = 0.5, int = 0.4, spi = 0.25,
                             spellhaste = 6, mp5 = 0.6, armor = 0.005, rdps = 0.1,
                         },
-                        byLevel = CasterLevels(SPELL_POWER, 2.5),
+                        byLevel = CasterLevels(SPELL_POWER, { wand = 2.5 }),
                     },
                 },
             },

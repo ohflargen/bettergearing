@@ -1,5 +1,13 @@
 # BetterGearing
 
+## v0.11.1
+<!-- fixes only -->
+
+Weights updated for the December class tuning hotfixes:
+
+- **Arms Warrior:** Mortal Strike now does 150% weapon damage, so from level 40, when you can take it, melee weapon DPS is worth 7 (was 6). Before 40 it's 6.3, the same as its worth in attack power.
+- **Elemental Shaman:** Call of Thunder now halves the mana cost of Lightning Bolt and Chain Lightning, so from level 30, when you can take it, Intellect, mana per 5 and Spirit count less (0.35, 0.8 and 0.15; were 0.5, 1.2 and 0.2). Below 30 they're unchanged.
+
 ## v0.11.0
 
 - **Upgrades for your alts.** Hover an item and the tooltip lists your other characters it would be an upgrade for, with the gain ("Vudu (13 Affliction Warlock) upgrade +2.4", or "at level 15" when it's for a few levels later). In Bagnon, items that are only an upgrade for an alt get a blue arrow; green (an upgrade for the character you're on) and orange (your other profile) come first. Items bound to the character you're on are left out, since they can't be mailed, and only alts on the same realm and faction count. Each alt is judged by its spec, level and gear as of its last login, so log in on each alt once. Turn it off with "Show upgrades for my alts" in the stat weights window (`/bgear`) or `/bgear alts off`; `/bgear alts` lists the alts it checks.
