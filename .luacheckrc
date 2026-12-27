@@ -23,7 +23,7 @@ read_globals = {
     "strsplit", "strtrim", "tContains", "tinsert", "wipe", "issecretvalue",
 
     -- API namespaces
-    "C_AddOns", "C_AuctionHouse", "C_Container", "C_Item", "C_Spell", "C_Texture",
+    "C_AddOns", "C_AuctionHouse", "C_Container", "C_Item", "C_QuestLog", "C_Spell", "C_Texture",
     "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "Enum",
 
     -- API functions
@@ -35,7 +35,7 @@ read_globals = {
     "GetRealmName", "GetSpellDescription", "GetSpellInfo", "GetSpellLink", "GetTalentInfo",
     "GetTalentTabInfo", "GetTime", "GetTrainerServiceInfo", "GetTrainerServiceItemLink",
     "HandleModifiedItemClick", "InCombatLockdown", "IsInGroup", "IsInInstance",
-    "IsModifiedClick", "IsTradeskillTrainer", "NotifyInspect", "PickupInventoryItem",
+    "IsModifiedClick", "IsQuestFlaggedCompleted", "IsTradeskillTrainer", "NotifyInspect", "PickupInventoryItem",
     "StaticPopup_Visible", "UnitClass", "UnitExists", "UnitFactionGroup", "UnitGUID",
     "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName", "hooksecurefunc",
 

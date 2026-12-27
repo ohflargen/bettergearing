@@ -1,5 +1,10 @@
 # BetterGearing
 
+## v0.11.2
+<!-- fixes only -->
+
+- **Dungeon drops leaves out quest rewards you can't get any more.** Rewards from quests a character has finished are no longer listed, whether you took them or not. A ring you got from a quest could be listed as an upgrade over your other ring. Items that also drop from a boss stay listed under that boss. Log in on each alt once so its finished quests are saved; until then, and for players you inspect, only rewards they're wearing are left out.
+
 ## v0.11.1
 <!-- fixes only -->
 

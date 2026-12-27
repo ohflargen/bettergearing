@@ -24,7 +24,8 @@ local function LevelRange(text)
 end
 
 --[[ Built once:
-    items[itemID]    = { { dungeon, from, kind }, ... }   kind: "boss" | "trash" | "shared" | "quest"
+    items[itemID]    = { { dungeon, from, kind, quests }, ... }   kind: "boss" | "trash" | "shared" | "quest"
+                       quests: IDs of the one-time quests giving it (nil: not a quest, or repeatable)
     dungeons[name]   = { name, minLevel, maxLevel, icon }
     ids              = every item ID, in no particular order
     Quest rewards of the other faction are left out. Their data format belongs to DungeonJournal,
@@ -38,7 +39,7 @@ local function Build()
     end
     local faction = UnitFactionGroup("player")
     local items, dungeons, ids = {}, {}, {}
-    local function Add(id, dungeon, from, kind)
+    local function Add(id, dungeon, from, kind, questID)
         id = tonumber(id)
         if not id or id <= 0 then
             return
@@ -51,10 +52,16 @@ local function Build()
         end
         for _, source in ipairs(list) do
             if source.dungeon == dungeon and source.from == from then
+                -- Another quest of the same name (a chain): it counts until all of them are done.
+                if source.quests and questID then
+                    table.insert(source.quests, questID)
+                else
+                    source.quests = nil
+                end
                 return
             end
         end
-        list[#list + 1] = { dungeon = dungeon, from = from, kind = kind }
+        list[#list + 1] = { dungeon = dungeon, from = from, kind = kind, quests = questID and { questID } or nil }
     end
     local function Each(list)
         return ipairs(type(list) == "table" and list or {})
@@ -78,7 +85,8 @@ local function Build()
                     for _, key in ipairs({ "rewardItems", "additionalRewardItems" }) do
                         for _, item in Each(quest[key]) do
                             if type(item) == "table" then
-                                Add(item[1], name, tostring(quest.name or "a quest"), "quest")
+                                Add(item[1], name, tostring(quest.name or "a quest"), "quest",
+                                    not quest.repeatable and tonumber(quest.id) or nil)
                             end
                         end
                     end
@@ -195,8 +203,71 @@ function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
     return true
 end
 
+--[[ Finished quests. Their rewards can't be had again, whether taken or turned down, so the
+    dungeon list leaves them out. The game only knows the logged-in character's quests; the
+    others' are saved in their snapshot (Preview.lua). ]]
+function BG:IsQuestDone(questID)
+    local check = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+    if not check then
+        return false
+    end
+    local ok, done = pcall(check, questID)
+    return ok and done == true
+end
+
+-- { [questID] = true } for the dungeon quests the logged-in character has finished, for its
+-- snapshot. Reads DungeonJournal afresh: snapshots start before its list is needed (Data).
+function BG:FinishedDungeonQuests()
+    local done = {}
+    local ns = Journal()
+    for _, dungeon in pairs(ns and ns.DB or {}) do
+        local quests = type(dungeon) == "table" and dungeon.quests
+        for _, quest in ipairs(type(quests) == "table" and quests or {}) do
+            local id = type(quest) == "table" and tonumber(quest.id)
+            if id and self:IsQuestDone(id) then
+                done[id] = true
+            end
+        end
+    end
+    return done
+end
+
+local function ItemID(link)
+    return tonumber(tostring(link or ""):match("item:(%d+)"))
+end
+
+--[[ BG:OpenSources(id, sources, who) -> the sources that character can still get the item from.
+    A one-time quest is out once it is finished, or when they wear its reward already (all there
+    is to go by for inspected players, and for alts not logged in since quests were saved). ]]
+function BG:OpenSources(id, sources, who)
+    local wearing = false
+    for _, slot in ipairs(self.GEAR_SLOTS) do
+        if ItemID(who.Link(slot)) == id then
+            wearing = true
+        end
+    end
+    local open = {}
+    for _, source in ipairs(sources) do
+        local out = false
+        if source.quests then
+            out = wearing
+            if not out and who.QuestDone then
+                out = true
+                for _, questID in ipairs(source.quests) do
+                    out = out and who.QuestDone(questID) and true or false
+                end
+            end
+        end
+        if not out then
+            open[#open + 1] = source
+        end
+    end
+    return open
+end
+
 --[[ BG:ScanDungeons(who, profiles, onUpdate)
-    ScanItems over every dungeon item; each result's candidate carries { id, sources }.
+    ScanItems over every dungeon item they can still get; each result's candidate carries
+    { id, sources }.
     Returns false when DungeonJournal is not installed. ]]
 function BG:ScanDungeons(who, profiles, onUpdate)
     local all = Data()
@@ -205,7 +276,22 @@ function BG:ScanDungeons(who, profiles, onUpdate)
     end
     local candidates = {}
     for _, id in ipairs(all.ids) do
-        candidates[#candidates + 1] = { id = id, sources = all.items[id] }
+        local sources = self:OpenSources(id, all.items[id], who)
+        if #sources > 0 then
+            candidates[#candidates + 1] = { id = id, sources = sources }
+        end
     end
     return self:ScanItems(candidates, who, profiles, onUpdate)
 end
+
+-- Quest history can arrive a little after login, and a turned-in quest takes a moment to count.
+local questEvents = CreateFrame("Frame")
+questEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+questEvents:RegisterEvent("QUEST_TURNED_IN")
+questEvents:SetScript("OnEvent", function(_, event)
+    if event == "QUEST_TURNED_IN" then
+        C_Timer.After(1, function() BG:Changed() end)       -- saves the snapshot, refreshes the window
+    else
+        C_Timer.After(10, function() BG:SaveSnapshot() end)
+    end
+end)

@@ -95,6 +95,7 @@ end)
     The logged-in character by default; Preview.lua builds the same shape for other characters.
       class, level, dualWield
       Link(slot)  : link of the item worn in that slot, or nil
+      QuestDone(id) : has the character finished that quest? nil when unknown (inspected players)
       BagLinks()  : links of the one-handers, off hands and shields in their bags (logged-in character only)
       isPlayer    : the logged-in character (red tooltip text then decides usability)
       noGear      : nothing is known about the gear (a spec preview), only raw scores make sense
@@ -105,6 +106,7 @@ function BG:PlayerWho()
         isPlayer = true, class = classFile, level = UnitLevel("player") or 1, dualWield = CanDualWield(),
         Link = function(slot) return GetInventoryItemLink("player", slot) end,
         BagLinks = BagHandLinks,
+        QuestDone = function(questID) return BG:IsQuestDone(questID) end,
     }
 end
 

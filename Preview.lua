@@ -42,6 +42,20 @@ function BG:RememberSpec(guid, spec)
     self:Changed()
 end
 
+-- Dungeon quests this character has finished (Sources.lua), added to those saved before: right
+-- after login the game may not know them yet. A lower level than saved is a new character that
+-- took the name of a deleted one, so it starts over.
+local function QuestsDone(level)
+    local done = BG.FinishedDungeonQuests and BG:FinishedDungeonQuests() or {}
+    local old = BetterGearingDB.chars[CharKey()]
+    if old and old.questsDone and (old.level or 1) <= level then
+        for questID in pairs(old.questsDone) do
+            done[questID] = true
+        end
+    end
+    return done
+end
+
 function BG:SaveSnapshot()
     if not BetterGearingDB then
         return
@@ -57,6 +71,7 @@ function BG:SaveSnapshot()
         compareSpec = self:GetCompareSpec(),        -- Alts.lua: judged for this spec too
         faction = UnitFactionGroup("player"),       -- Alts.lua: only same-faction alts can get mail
         lastSeen = time(),                          -- Alts.lua: "last played" in the alts list
+        questsDone = QuestsDone(who.level),         -- Sources.lua: no rewards from finished quests
     }
 end
 
@@ -417,9 +432,11 @@ function BG:ResolveTarget(desc)
         return nil
     end
     local gear = snap.gear or {}
+    local questsDone = desc.char and snap.questsDone
     local who = {
         class = snap.class, level = snap.level or 1, dualWield = snap.dualWield,
         Link = function(slot) return gear[slot] end,
+        QuestDone = questsDone and function(questID) return questsDone[questID] end or nil,
     }
     local note = ""
     if desc.inspect then
