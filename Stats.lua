@@ -260,6 +260,21 @@ local function AddWords(stats, words, value)
     return found
 end
 
+--[[ The enchant line on a worn item can hold several bonuses, each with its own number:
+    "Enchanted: Stamina +3 and Armor +24" (Heavy Armor Kit), "+3 Stamina and +24 Armor".
+    Returns them apart, or nil when the sentence isn't such a list ("+6 Stamina and Spirit"). ]]
+local function SplitBonuses(sentence)
+    local parts = {}
+    for part in (sentence:gsub(",? and ", ","):gsub("[/&]", ",")):gmatch("[^,]+") do
+        part = strtrim(part)
+        if not (part:find("^%+[%d%.]+ %D+$") or part:find("^%D+ %+[%d%.]+$")) then
+            return nil
+        end
+        parts[#parts + 1] = part
+    end
+    return #parts > 1 and parts or nil
+end
+
 function BG:ParseEffectText(text)
     if not text or text == "" then
         return nil
@@ -267,8 +282,14 @@ function BG:ParseEffectText(text)
     local stats, found = {}, false
     local lower = text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(",(%d)", "%1"):gsub("\n", " ")
     lower = strtrim(lower):gsub("%.$", "")
+    local sentences = {}
     for sentence in (lower .. ". "):gmatch("(.-)%.%s") do
-        sentence = strtrim(sentence):gsub("^use: ", ""):gsub("^equip: ", "")
+        sentence = strtrim(sentence):gsub("^use: ", ""):gsub("^equip: ", ""):gsub("^enchanted: ", "")
+        for _, part in ipairs(SplitBonuses(sentence:match("%((%+[%d%.]+ [^)]+)%)") or sentence) or { sentence }) do
+            sentences[#sentences + 1] = part
+        end
+    end
+    for _, sentence in ipairs(sentences) do
         -- Armor kits: "increase the armor value of an item worn on the chest, legs, hands or feet by 8"
         sentence = sentence:gsub(" of an item worn on [%a, ]- by ", " by ")
         -- An enchant line with a name: "Reinforced (+8 Armor)"

@@ -69,6 +69,10 @@ ITEMS[204] = { "Bolt of Linen Cloth", 0, "" }
 r = BG:EvaluateItemEnchant({ id = 200, item = true }, who, profiles)
 Check("Thick Armor Kit beats Reinforced (+8) on legs: " .. tostring(r and r[1] and r[1].effect),
     type(r) == "table" and #r == 1 and r[1].slotLabel == "Legs" and r[1].currentText == "Reinforced (+8 Armor)")
+-- The same kit as the one already on isn't an upgrade: both its stats count.
+items.legs.enchantText = "Enchanted: Stamina +3 and Armor +24"
+ITEMS[208] = { "Heavy Armor Kit", 20, "Use: Permanently increase the Stamina value by 3 and armor value by 24 of an item worn on the chest, legs, hands or feet. Only usable on items level 15 and above." }
+Check("Heavy Armor Kit is no upgrade over itself", BG:EvaluateItemEnchant({ id = 208, item = true }, who, profiles) == nil)
 -- Forever's kits add a stat on top of the armor: the attack power one beats a plain kit for a hunter.
 items.legs.enchantText = "Reinforced (+16 Armor)"
 ITEMS[206] = { "Forceful Medium Armor Kit", 15, "Use: Permanently increase the Attack Power value by 4 and the armor value by 16 of an item worn on the chest, legs, hands, or feet." }

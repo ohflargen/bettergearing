@@ -216,7 +216,7 @@ local function GroupsOf(entry)
         return { { name = candidate.profession or "?", from = CraftSourceText(candidate) } }
     elseif mode == "enchants" then
         -- Enchanting's enchants and other professions' armor kits, scopes... together, by slot.
-        local now = entry.currentText and ("now: " .. entry.currentText) or "not enchanted"
+        local now = entry.currentText and ("now: " .. entry.currentText:gsub("^Enchanted: ", "")) or "not enchanted"
         local from = CraftSourceText(candidate)
         if candidate.item and candidate.profession then
             -- Say which profession makes it (the row's icon shows it too).

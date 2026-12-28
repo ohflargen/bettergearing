@@ -1,5 +1,11 @@
 # BetterGearing
 
+## v0.11.3
+<!-- fixes only -->
+
+- **Armor kits already on your gear are read in full.** Kits with two bonuses ("Stamina +3 and Armor +24") counted for only one of them, so the Enchants view overrated new kits and could list the kit you already have as an upgrade.
+- The slot headings in the Enchants view leave out the word "Enchanted:", so more of what is on the item fits.
+
 ## v0.11.2
 <!-- fixes only -->
 
