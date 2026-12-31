@@ -100,6 +100,7 @@ local modeButtons = {}
 local target = { me = true }    -- whose upgrades (see BG:ResolveTarget)
 local who, profiles
 local results, scanning, checked, total = {}, false, 0, 0
+local unread = {}               -- candidates the last scan gave up on: their data never arrived
 local keepUntilDone = false     -- a refresh: keep showing the old list until the new one is complete
 local lines = {}                -- what the list shows: { group } headers and { entry, from } items
 local collapsed = {}            -- group name -> folded (true) or unfolded (false) by a click; see IsFolded
@@ -295,7 +296,30 @@ local function GroupBefore(a, b)
     return a.name < b.name
 end
 
--- Returns the number of groups.
+-- Dungeons at their level without a single upgrade get a header too, so that "nothing for you
+-- there" doesn't look like a dungeon the list forgot. Only once everything is checked.
+local function AddEmptyDungeons(groups, byName)
+    if Mode() ~= "dungeons" or not who or (scanning and not keepUntilDone) then
+        return
+    end
+    local missed = {}
+    for _, candidate in ipairs(unread) do
+        local counted = {}
+        for _, source in ipairs(candidate.sources or {}) do
+            if not counted[source.dungeon] then
+                counted[source.dungeon] = true
+                missed[source.dungeon] = (missed[source.dungeon] or 0) + 1
+            end
+        end
+    end
+    for _, info in ipairs(BG:DungeonsAtLevel(who.level or 1)) do
+        if not byName[info.name] then
+            groups[#groups + 1] = { name = info.name, info = info, items = {}, empty = true, unread = missed[info.name] or 0 }
+        end
+    end
+end
+
+-- Returns the number of groups with upgrades.
 local function BuildLines()
     local groups, byName = {}, {}
     for _, entry in ipairs(results) do
@@ -316,6 +340,8 @@ local function BuildLines()
     for _, group in ipairs(groups) do
         table.sort(group.items, function(a, b) return BG:UpgradeBefore(a.entry, b.entry) end)
     end
+    local filled = #groups
+    AddEmptyDungeons(groups, byName)
     table.sort(groups, GroupBefore)
     lines = {}
     for _, group in ipairs(groups) do
@@ -326,7 +352,7 @@ local function BuildLines()
             end
         end
     end
-    return #groups
+    return filled
 end
 
 -- Level range colored like quest difficulty, but for the character shown (GetQuestDifficultyColor
@@ -430,7 +456,14 @@ local function MessageAndStatus(groups)
         if craft then
             return "None of these recipes are upgrades for " .. name .. " right now.", status
         end
-        return "No dungeon drops or quest rewards are upgrades for " .. name .. " right now.", status
+        local none = "No dungeon drops or quest rewards are upgrades for " .. name .. " right now."
+        if #unread > 0 then
+            none = "No upgrades for " .. name .. " among the items that were checked."
+        end
+        if #lines > 0 then
+            return nil, none        -- (the dungeons without upgrades are listed: keep off them)
+        end
+        return none, status
     end
     return nil, status
 end
@@ -496,11 +529,17 @@ function Render()
             row.icon:SetAlpha(1)
             row.icon:SetPoint("LEFT", 2, 0)
             row.name:SetFontObject("GameFontNormal")
-            row.name:SetText((IsFolded(group) and "+ " or "- ") .. group.name .. LevelRangeText(group.info)
-                .. (group.suffix or ""))
+            local fold = group.empty and "" or IsFolded(group) and "+ " or "- "
+            row.name:SetText(fold .. group.name .. LevelRangeText(group.info) .. (group.suffix or ""))
             row.detail:SetText("")
             local count = #group.items
-            row.gain:SetText(count .. (count == 1 and " upgrade" or " upgrades"))
+            if not group.empty then
+                row.gain:SetText(count .. (count == 1 and " upgrade" or " upgrades"))
+            elseif group.unread > 0 then
+                row.gain:SetText("|cff999999" .. group.unread .. " not checked|r")
+            else
+                row.gain:SetText("|cff999999no upgrades|r")
+            end
             row:Show()
         end
     end
@@ -508,6 +547,11 @@ function Render()
     local message, status = MessageAndStatus(groups)
     window.message:SetText(message or "")
     window.message:SetShown(message ~= nil)
+    if #unread > 0 and not scanning then
+        -- (a few: most likely items the game doesn't have, which reopening won't change)
+        status = #unread .. (#unread == 1 and " item" or " items")
+            .. (#unread < 10 and " couldn't be checked. " or " didn't load: reopen to retry. ") .. status
+    end
     if #lines > visible then
         status = status .. " Scroll for more."
     end
@@ -516,8 +560,11 @@ end
 
 --[[ Filling the lists ]]
 
-local function OnScan(list, done, nowChecked, nowTotal)
+local function OnScan(list, done, nowChecked, nowTotal, nowUnread)
     checked, total, scanning = nowChecked, nowTotal, not done
+    if done then
+        unread = nowUnread or {}
+    end
     if keepUntilDone and not done then
         if GetTime() - lastRender >= RENDER_INTERVAL then
             Render()
@@ -576,8 +623,8 @@ local function ScoreAuctions(keepScroll)
     auction.candidates = candidates
     -- Items above their level count up to the top of the range ("at 21").
     local lookahead = math.max(0, levels.max - (who.level or 1))
-    BG:ScanItems(candidates, who, profiles, function(list, done, nowChecked, nowTotal)
-        OnScan(list, done, nowChecked, nowTotal)
+    BG:ScanItems(candidates, who, profiles, function(list, done, nowChecked, nowTotal, nowUnread)
+        OnScan(list, done, nowChecked, nowTotal, nowUnread)
         -- Suffixes whose link couldn't be worked out: look up a listing of each, then score again.
         if done and window:IsShown() and Mode() == "auction" then
             BG:LookUpSuffixes(function(found)
@@ -594,7 +641,7 @@ end
 local function SearchAuctions()
     local range = AuctionLevels()
     BG:StopScan()
-    results, scanning = {}, false
+    results, unread, scanning = {}, {}, false
     auction.state, auction.found, auction.failure = "searching", 0, nil
     local started = BG:SearchAuctions(range.min, range.max, function(found, failure)
         if failure then
@@ -668,7 +715,7 @@ function Start(keepScroll)
     BG:StopScan()
     keepUntilDone = keepScroll and #results > 0
     if not keepUntilDone then
-        results = {}
+        results, unread = {}, {}
     end
     scanning, checked, total = false, 0, 0
     if who then
@@ -881,6 +928,13 @@ local function CreateRow(index)
             end
         else
             GameTooltip:AddLine(line.group.name)
+            if line.group.empty then
+                GameTooltip:AddLine(line.group.unread > 0
+                    and "Some of its items weren't checked: the game sent no data for them. Close and reopen this window to try again."
+                    or "Everything it drops was checked. Nothing beats what is worn now.", 1, 1, 1, true)
+                GameTooltip:Show()
+                return
+            end
             if TooHigh(line.group) then
                 GameTooltip:AddLine("Too high to run yet.", 1, 0.25, 0.25)
             end
@@ -901,7 +955,7 @@ local function CreateRow(index)
             elseif Mode() == "auction" and line.entry.candidate then
                 BG:ShowAuction(line.entry.candidate.browseResult)
             end
-        else
+        elseif not line.group.empty then
             collapsed[line.group.name] = not IsFolded(line.group)
             Render()
         end

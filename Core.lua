@@ -64,6 +64,7 @@ frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("CHARACTER_POINTS_CHANGED")
 pcall(frame.RegisterEvent, frame, "PLAYER_TALENT_UPDATE")
 pcall(frame.RegisterEvent, frame, "ACTIVE_TALENT_GROUP_CHANGED")
+pcall(frame.RegisterEvent, frame, "TRAIT_CONFIG_UPDATED")   -- WoW Forever's talent window
 
 -- Spec / group / zone / weapon changes: refresh and say so only when the active profile really changed.
 local lastProfileKey
@@ -103,6 +104,9 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     if not BetterGearingDB then
         return
     end
+    if event ~= "PLAYER_EQUIPMENT_CHANGED" then
+        BG:ForgetTalents()
+    end
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" then
         BG:Changed()
         if event == "PLAYER_EQUIPMENT_CHANGED" and BG:SpecFollowsWeapon() then
@@ -111,6 +115,13 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         return
     end
     CheckProfile(event == "PLAYER_ENTERING_WORLD")
+    if event == "PLAYER_ENTERING_WORLD" then
+        -- talents may not have arrived yet
+        C_Timer.After(3, function()
+            BG:ForgetTalents()
+            CheckProfile(true)
+        end)
+    end
 end)
 
 SLASH_BETTERGEARING1 = "/bgear"

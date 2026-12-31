@@ -216,6 +216,18 @@ end
 ]]
 local pending      -- { guid, unit, spec (chosen by you, or nil), tries }
 
+-- The game sometimes keeps a value secret (another player's GUID, in a dungeon fight for one).
+-- Comparing a secret value is an error, so check first.
+function BG:Readable(value)
+    return not (issecretvalue and issecretvalue(value))
+end
+
+-- A unit's GUID, or nil while there is none or the game hides it.
+function BG:GUIDOf(unit)
+    local guid = UnitGUID(unit)
+    return self:Readable(guid) and guid or nil
+end
+
 local function SpecList(classFile)
     local specs = {}
     for id in pairs(BG.SPECS[classFile] and BG.SPECS[classFile].specs or {}) do
@@ -231,7 +243,7 @@ local function ReadInspect()
         return
     end
     local unit = job.unit
-    if UnitGUID(unit) ~= job.guid then
+    if BG:GUIDOf(unit) ~= job.guid then
         pending = nil
         BG:Print("lost the inspected player (target changed). Try again.")
         return
@@ -287,6 +299,11 @@ function BG:InspectPreview(unit, spec)
         self:Print("that is you.")
         return
     end
+    local guid = self:GUIDOf(unit)
+    if not guid then
+        self:Print("the game is hiding who that player is right now. Try again after the fight.")
+        return
+    end
     local _, classFile = UnitClass(unit)
     if spec and not (self.SPECS[classFile] and self.SPECS[classFile].specs[spec]) then
         self:Print("unknown spec for " .. UnitName(unit) .. ". Specs: " .. SpecList(classFile))
@@ -297,8 +314,8 @@ function BG:InspectPreview(unit, spec)
     -- being previewed needs no new inspect.
     if spec then
         local current = BetterGearingCharDB.preview and BetterGearingCharDB.preview.inspect
-        local sameAsPreview = current and current.guid == UnitGUID(unit)
-        self:RememberSpec(UnitGUID(unit), spec)
+        local sameAsPreview = current and current.guid == guid
+        self:RememberSpec(guid, spec)
         if sameAsPreview then
             self:Print("previewing " .. current.name .. " as " .. SpecLabel(classFile, spec) .. ".")
             return
@@ -309,7 +326,7 @@ function BG:InspectPreview(unit, spec)
         self:Print("can't inspect " .. UnitName(unit) .. " from here. Get closer and try again.")
         return
     end
-    local job = { guid = UnitGUID(unit), unit = unit, spec = spec, tries = 0 }
+    local job = { guid = guid, unit = unit, spec = spec, tries = 0 }
     pending = job
     NotifyInspect(unit)
     C_Timer.After(4, function()
@@ -323,13 +340,14 @@ end
 -- Is this unit the player being previewed?
 function BG:IsInspectPreview(unit)
     local current = BetterGearingCharDB and BetterGearingCharDB.preview and BetterGearingCharDB.preview.inspect
-    return current ~= nil and unit ~= nil and UnitGUID(unit) == current.guid
+    local guid = current ~= nil and unit ~= nil and self:GUIDOf(unit) or nil
+    return guid ~= nil and guid == current.guid
 end
 
 local inspectEvents = CreateFrame("Frame")
 inspectEvents:RegisterEvent("INSPECT_READY")
 inspectEvents:SetScript("OnEvent", function(_, _, guid)
-    if pending and guid == pending.guid then
+    if pending and BG:Readable(guid) and guid == pending.guid then
         ReadInspect()
     end
 end)

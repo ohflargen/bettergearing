@@ -720,6 +720,49 @@ local function TabPoints(tab, inspect)
     return total
 end
 
+-- WoW Forever answers the functions above with nothing: its talents are one modern tree per class,
+-- with the three specs side by side. These are the borders between them (a talent's posX).
+local COLUMN_BORDERS = { 4000, 8000 }
+
+-- Points per spec column, or nil when the tree can't be read (yet).
+local function TreePoints(inspect)
+    if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then
+        return nil
+    end
+    local points, seen = { 0, 0, 0 }, false
+    local ok = pcall(function()
+        local configID
+        if inspect then
+            configID = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+        else
+            configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+        end
+        local config = configID and C_Traits.GetConfigInfo(configID)
+        for _, treeID in ipairs(config and config.treeIDs or {}) do
+            for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+                local node = C_Traits.GetNodeInfo(configID, nodeID)
+                local rank = node and (node.ranksPurchased or node.activeRank)
+                if rank and node.posX then
+                    local column = node.posX < COLUMN_BORDERS[1] and 1 or node.posX < COLUMN_BORDERS[2] and 2 or 3
+                    points[column] = points[column] + rank
+                    seen = true
+                end
+            end
+        end
+    end)
+    return ok and seen and points or nil
+end
+
+-- Your own points are asked for with every item scored, so they're kept until talents change (Core.lua).
+local ownPoints
+function BG:ForgetTalents()
+    ownPoints = nil
+end
+local function OwnTreePoints()
+    ownPoints = ownPoints or TreePoints()
+    return ownPoints
+end
+
 -- Returns specId, how ("forced" | "weapon" | "talents" | "default")
 function BG:GetSpec()
     local classData = self.SPECS[PlayerClass()]
@@ -777,6 +820,15 @@ function BG:SpecFromTalents(classFile, inspect)
         local points = TabPoints(tab, inspect)
         if points > bestPoints then
             bestTab, bestPoints = tab, points
+        end
+    end
+    if not bestTab then
+        local tree
+        if inspect then tree = TreePoints(true) else tree = OwnTreePoints() end
+        for tab, points in ipairs(tree or {}) do
+            if points > bestPoints then
+                bestTab, bestPoints = tab, points
+            end
         end
     end
     if bestTab then

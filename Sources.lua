@@ -5,7 +5,17 @@ local _, BG = ...
 
 local LOOKAHEAD_LEVELS = 5      -- same as the recipe list and the inspect panel
 local BATCH = 50                -- items checked per frame
-local MAX_ROUNDS = 8            -- passes over items whose data had not arrived yet
+-- Passes over items whose data had not arrived yet, one a second: go on while some still arrive,
+-- stop after STALL_ROUNDS in a row without any (sooner when others did arrive: the game is
+-- answering, so what's left most likely never will).
+local STALL_ROUNDS = 8
+local STALL_ROUNDS_LATE = 4
+local MAX_ROUNDS = 90
+-- Item data is asked for a little at a time: thousands of requests at once may all go unanswered.
+local ASK_PER_ROUND = 100       -- items asked for in one pass
+local ASK_AGAIN = 2             -- passes before asking for the same item again
+local ASK_TIMES = 3             -- at most this often
+local REFUSALS = 2              -- "no such item" from the game this often: stop waiting for it
 
 local function Journal()
     local ns = _G.ForeverDungeonJournal_NS
@@ -124,15 +134,74 @@ function BG:DungeonInfo(name)
     return all and all.dungeons[name]
 end
 
+-- The dungeons whose level range includes this level, in no particular order.
+function BG:DungeonsAtLevel(level)
+    local all = Data()
+    local list = {}
+    for _, info in pairs(all and all.dungeons or {}) do
+        if info.minLevel and info.minLevel <= level and info.maxLevel >= level then
+            list[#list + 1] = info
+        end
+    end
+    return list
+end
+
 --[[ BG:ScanItems(candidates, who, profiles, onUpdate[, evaluate])
     Checks each candidate for that character, a batch per frame, and tries again later for those
-    whose data has not arrived yet. onUpdate(results, done, checked, total) is called as it goes and
-    when done. Starting a new scan stops the last one.
+    whose data has not arrived yet. onUpdate(results, done, checked, total, unread) is called as it
+    goes and when done; unread, only when done, lists the candidates whose data never arrived.
+    Starting a new scan stops the last one.
     Without evaluate, candidates are items { id, link (optional), ... } judged as gear: each result
     is a BestUpgrade entry plus { id, link, candidate }. With evaluate(candidate, who, profiles),
     which returns "pending", nil, an entry (BG:EvaluateEnchant...) or a list of entries, results are
     those entries plus { candidate }. ]]
 local job
+
+-- The game's answers to item requests: how many (for the log), and the running scan's refusals.
+local loads = { ok = 0, failed = 0 }
+local loadEvents = CreateFrame("Frame")
+pcall(loadEvents.RegisterEvent, loadEvents, "ITEM_DATA_LOAD_RESULT")
+loadEvents:SetScript("OnEvent", function(_, _, id, success)
+    local key = success and "ok" or "failed"
+    loads[key] = loads[key] + 1
+    if job and not success and id and job.asked[id] then
+        job.refused[id] = (job.refused[id] or 0) + 1
+        job.askedAt[id] = -ASK_AGAIN        -- ask again in the next pass
+    end
+end)
+
+-- For DevLog (development only): how item loading went, which items didn't arrive, and what the game
+-- says about the first of them, asked in both ways (by number and as "item:123").
+
+local function LogScan(this, total, what)
+    local log = _G.DevLog
+    if not (log and log.Log) then
+        return
+    end
+    local missing = {}
+    for _, list in ipairs({ this.dropped, this.waiting }) do
+        for _, candidate in ipairs(list) do
+            if #missing < 10 and candidate.id then
+                missing[#missing + 1] = candidate.id
+            end
+        end
+    end
+    local sample = missing[1]
+    local function Try(fn, ...)
+        if not fn then
+            return "missing"
+        end
+        local ok, value = pcall(fn, ...)
+        return ok and tostring(value) or "error"
+    end
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local text = sample and string.format("; item %d: by number %s, by link %s, cached %s", sample, Try(GetInfo, sample),
+        Try(GetInfo, "item:" .. sample), Try(C_Item and C_Item.IsItemDataCachedByID, sample)) or ""
+    pcall(log.Log, "BetterGearing", "%s", string.format(
+        "scan %s after %.1f s: pass %d, checked %d of %d, waiting %d, refused %d (%s), asked %d, answers since login: %d ok, %d failed%s",
+        what, GetTime() - this.started, this.rounds, this.checked, total, #this.waiting, #this.dropped,
+        table.concat(missing, " "), this.asks, loads.ok, loads.failed, text))
+end
 
 function BG:StopScan()
     job = nil
@@ -142,9 +211,31 @@ BG.StopDungeonScan = BG.StopScan
 function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
     local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
-    local this = { queue = candidates, index = 1, waiting = {}, rounds = 0, results = {}, checked = 0 }
+    local IsCached = C_Item and C_Item.IsItemDataCachedByID
+    local this = { queue = candidates, index = 1, waiting = {}, rounds = 0, stalled = 0, results = {}, checked = 0,
+        asked = {}, askedAt = {}, asks = 0, budget = ASK_PER_ROUND, refused = {}, dropped = {}, started = GetTime() }
     job = this
     local total = #candidates
+
+    local function Ask(id)
+        local times = this.asked[id] or 0
+        if not RequestLoad or this.budget <= 0 or times >= ASK_TIMES
+            or (times > 0 and this.rounds - this.askedAt[id] < ASK_AGAIN) then
+            return
+        end
+        this.asked[id], this.askedAt[id] = times + 1, this.rounds
+        this.budget, this.asks = this.budget - 1, this.asks + 1
+        pcall(RequestLoad, id)
+    end
+
+    -- Known not to be here, and not asked for yet? Then don't look at it: looking is a request too.
+    local function NotYet(id)
+        if not (id and RequestLoad and IsCached) or this.asked[id] then
+            return false
+        end
+        local ok, cached = pcall(IsCached, id)
+        return ok and cached == false
+    end
 
     local function Step()
         if job ~= this then
@@ -156,14 +247,18 @@ function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
             local link, best
             if evaluate then
                 best = evaluate(candidate, who, profiles)
+            elseif not candidate.link and NotYet(candidate.id) then
+                best = "pending"
             else
-                link = candidate.link or ("item:" .. candidate.id)
+                link = candidate.link or select(2, GetInfo(candidate.id)) or ("item:" .. candidate.id)
                 best = self:BestUpgrade(link, who, profiles, LOOKAHEAD_LEVELS)
             end
-            if best == "pending" then
+            if best == "pending" and not evaluate and (this.refused[candidate.id] or 0) >= REFUSALS then
+                this.dropped[#this.dropped + 1] = candidate
+            elseif best == "pending" then
                 this.waiting[#this.waiting + 1] = candidate
-                if not evaluate and RequestLoad and candidate.id then
-                    pcall(RequestLoad, candidate.id)
+                if not evaluate and candidate.id then
+                    Ask(candidate.id)
                 end
             else
                 this.checked = this.checked + 1
@@ -189,15 +284,25 @@ function BG:ScanItems(candidates, who, profiles, onUpdate, evaluate)
             C_Timer.After(0, Step)
             return
         end
-        if #this.waiting > 0 and this.rounds < MAX_ROUNDS then
-            this.rounds = this.rounds + 1
+        -- (this.queue is what this pass looked at: did any of it arrive?)
+        this.stalled = this.rounds > 0 and #this.waiting == #this.queue and this.stalled + 1 or 0
+        local patience = this.checked > 0 and STALL_ROUNDS_LATE or STALL_ROUNDS
+        if #this.waiting > 0 and this.stalled < patience and this.rounds < MAX_ROUNDS then
+            if this.rounds % 10 == 0 then
+                LogScan(this, total, "going")
+            end
+            this.rounds, this.budget = this.rounds + 1, ASK_PER_ROUND
             this.queue, this.waiting, this.index = this.waiting, {}, 1
             pcall(onUpdate, this.results, false, this.checked, total)
             C_Timer.After(1, Step)
             return
         end
         job = nil
-        pcall(onUpdate, this.results, true, this.checked, total)
+        LogScan(this, total, "done")
+        for _, candidate in ipairs(this.dropped) do
+            this.waiting[#this.waiting + 1] = candidate
+        end
+        pcall(onUpdate, this.results, true, this.checked, total, this.waiting)
     end
     Step()
     return true
@@ -274,12 +379,26 @@ function BG:ScanDungeons(who, profiles, onUpdate)
     if not all then
         return false
     end
-    local candidates = {}
+    -- Dungeons at their level first: loading all the items can take a while.
+    local near = {}
+    for _, info in ipairs(self:DungeonsAtLevel(who.level or 1)) do
+        near[info.name] = true
+    end
+    local candidates, later = {}, {}
     for _, id in ipairs(all.ids) do
         local sources = self:OpenSources(id, all.items[id], who)
         if #sources > 0 then
-            candidates[#candidates + 1] = { id = id, sources = sources }
+            local list = later
+            for _, source in ipairs(sources) do
+                if near[source.dungeon] then
+                    list = candidates
+                end
+            end
+            list[#list + 1] = { id = id, sources = sources }
         end
+    end
+    for _, candidate in ipairs(later) do
+        candidates[#candidates + 1] = candidate
     end
     return self:ScanItems(candidates, who, profiles, onUpdate)
 end

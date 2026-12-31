@@ -1,5 +1,13 @@
 # BetterGearing
 
+## v0.11.4
+<!-- fixes only -->
+
+- **Your spec is read from your talents again.** WoW Forever answers the classic talent functions with nothing, so a character without a spec set by hand was scored for its class's default spec. The same goes for players you inspect. If you set your spec by hand because of this, `/bgear spec auto` goes back to your talents.
+- **Dungeon drops no longer misses items that load slowly.** The first time you open it, the game has to fetch a lot of items, and the list gave up on the late ones after about 8 seconds, so a whole dungeon could be missing until you opened it again. It now asks for them a little at a time, dungeons at your level first, keeps going while items still arrive, and says so when some didn't. The other lists wait for late items too.
+- **Dungeons at your level are always listed**, with "no upgrades" when nothing there beats your gear.
+- Fixed an error when you inspected someone while the game was hiding who they are, which can happen in dungeons.
+
 ## v0.11.3
 <!-- fixes only -->
 

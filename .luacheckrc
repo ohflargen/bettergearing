@@ -23,8 +23,8 @@ read_globals = {
     "strsplit", "strtrim", "tContains", "tinsert", "wipe", "issecretvalue",
 
     -- API namespaces
-    "C_AddOns", "C_AuctionHouse", "C_Container", "C_Item", "C_QuestLog", "C_Spell", "C_Texture",
-    "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "Enum",
+    "C_AddOns", "C_AuctionHouse", "C_ClassTalents", "C_Container", "C_Item", "C_QuestLog", "C_Spell", "C_Texture",
+    "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Traits", "Constants", "Enum",
 
     -- API functions
     "CanInspect", "ClearCursor", "CreateFrame", "CursorHasItem", "EquipCursorItem",

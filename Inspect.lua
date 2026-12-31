@@ -99,13 +99,18 @@ end
 
 -- The inspected player as the window's target, with their gear read now. Their spec here is the
 -- one from their talents; one you picked for them is applied on top (BG:ResolveTarget).
--- Second return: true when some slot shows an item whose link has not arrived yet.
+-- Second return: true when some slot shows an item whose link has not arrived yet, or (with no
+-- snapshot) when the game is hiding who they are for now.
 local function InspectSnapshot()
     local unit = InspectedUnit()
     if not (UnitExists(unit) and UnitIsPlayer(unit)) or UnitIsUnit(unit, "player") then
         return nil
     end
+    local guid = BG:GUIDOf(unit)
     local _, classFile = UnitClass(unit)
+    if not guid or not BG:Readable(classFile) or not BG:Readable(UnitName(unit)) or not BG:Readable(UnitLevel(unit)) then
+        return nil, true
+    end
     local gear, missing = {}, false
     for _, slot in ipairs(BG.GEAR_SLOTS) do
         gear[slot] = GetInventoryItemLink(unit, slot)
@@ -115,15 +120,15 @@ local function InspectSnapshot()
     end
     local spec, how = BG:SpecFromTalents(classFile, true)
     return {
-        guid = UnitGUID(unit), name = UnitName(unit), class = classFile, spec = spec, specHow = how,
+        guid = guid, name = UnitName(unit), class = classFile, spec = spec, specHow = how,
         level = UnitLevel(unit) or 1, dualWield = BG.DUAL_WIELD_CLASSES[classFile] or false, gear = gear,
     }, missing
 end
 
 local function InspectTarget()
-    local snap = InspectSnapshot()
+    local snap, hidden = InspectSnapshot()
     if not snap then
-        return nil
+        return nil, hidden and "the game is hiding who this player is right now. Try again after the fight." or "no player to show."
     end
     return { inspect = snap }
 end
@@ -138,15 +143,14 @@ local function FollowInspect()
         return
     end
     local snap, missing = InspectSnapshot()
-    if not snap then
-        return
-    end
-    local desc = { inspect = snap }
-    if snap.guid == shown.inspect.guid then
-        BG:RefreshFinderTarget(desc)
-    else
-        BG:RememberInspect(snap)
-        BG:OpenFinder(desc, InspectFrame)
+    if snap then
+        local desc = { inspect = snap }
+        if snap.guid == shown.inspect.guid then
+            BG:RefreshFinderTarget(desc)
+        else
+            BG:RememberInspect(snap)
+            BG:OpenFinder(desc, InspectFrame)
+        end
     end
     if missing and tries < 6 then
         tries = tries + 1
@@ -157,7 +161,10 @@ end
 local inspectReady = CreateFrame("Frame")
 inspectReady:RegisterEvent("INSPECT_READY")
 inspectReady:SetScript("OnEvent", function(_, _, guid)
-    if guid == UnitGUID(InspectedUnit()) then
+    -- When either is hidden there is no telling whose data this is: read the inspect window again
+    -- (FollowInspect looks at who is in it).
+    local shown = BG:GUIDOf(InspectedUnit())
+    if not shown or not BG:Readable(guid) or guid == shown then
         tries = 0
         C_Timer.After(0.1, FollowInspect)
     end
@@ -169,11 +176,7 @@ local function BuildInspect()
         return inspectButton ~= nil
     end
     inspectButton = MakeButton(InspectFrame, InspectFrame.CloseButton or _G.InspectFrameCloseButton, function()
-        local desc = InspectTarget()
-        if not desc then
-            return nil, "no player to show."
-        end
-        return desc
+        return InspectTarget()
     end, "Show which of your recipes, and which dungeon drops, would be upgrades for this player.")
     return true
 end
